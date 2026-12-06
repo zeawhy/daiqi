@@ -2,13 +2,19 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 
+/// Unified flat-line backpack painter matching the finalized launcher icon:
+/// - Uniform monochrome stroke (charcoal -> forest green on completion)
+/// - Top arched handle, dual upper shoulder straps, dual side pockets
+/// - Rounded arch body with dynamic liquid progress fill (no 3D highlights or bubbles)
+/// - Front rounded pocket with horizontal zipper & animated pull tab
+/// - Flat centered checkmark on completion
 class BackpackPainter extends CustomPainter {
   final double progress; // 0.0 to 1.0
   final bool isOpen; // Dragging card hover over backpack
   final bool isDone; // All packed
-  final double doneTransition; // 0.0 to 1.0 (blue to green)
+  final double doneTransition; // 0.0 to 1.0 (charcoal to green)
   final double zipperProgress; // 0.0 (left) to 1.0 (right closed)
-  final double smileOpacity; // 0.0 to 1.0
+  final double smileOpacity; // 0.0 to 1.0 (checkmark fade in)
   final bool showGlow;
   final double wavePhase; // Continuous phase (0 to 2*pi) for dynamic wave sloshing
 
@@ -25,24 +31,13 @@ class BackpackPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final double width = size.width;
-    final double height = size.height;
+    final double w = size.width;
+    final double h = size.height;
 
-    // Dimensions for v2 rounded arch dual-strap silhouette
-    final double handleHeight = height * 0.16;
-    final double handleWidth = width * 0.32;
-    final double bodyTop = handleHeight * 0.72;
-    final double bodyBottom = height - 2;
-    final double bodyHeight = bodyBottom - bodyTop;
-    final double archHeight = bodyHeight * 0.22;
+    // Equal-weight monochrome stroke scaled cleanly to canvas width
+    final double sw = max(1.8, w * 0.042);
 
-    // Body margins to leave room for dual shoulder straps
-    final double bodyLeft = width * 0.12;
-    final double bodyRight = width * 0.88;
-    final double bodyWidth = bodyRight - bodyLeft;
-    final double cornerRadius = bodyWidth * 0.20;
-
-    // Interpolated colors (Charcoal / Warm Stone -> Forest Green)
+    // Interpolated monochrome palette (Charcoal -> Forest Green)
     final Color strokeColor = Color.lerp(
       AppColors.primary,
       AppColors.done,
@@ -50,319 +45,274 @@ class BackpackPainter extends CustomPainter {
     )!;
 
     final Color bodyBgColor = Color.lerp(
-      AppColors.primaryLight,
+      AppColors.card,
       AppColors.doneLight,
       doneTransition,
     )!;
 
     final Color waterColor = Color.lerp(
-      AppColors.primary.withValues(alpha: 0.85),
-      AppColors.done.withValues(alpha: 0.88),
+      AppColors.primary.withValues(alpha: 0.88),
+      AppColors.done.withValues(alpha: 0.90),
       doneTransition,
     )!;
 
     final Color backWaveColor = Color.lerp(
-      AppColors.backpackHardware.withValues(alpha: 0.35),
-      AppColors.doneAccent.withValues(alpha: 0.42),
+      AppColors.primary.withValues(alpha: 0.28),
+      AppColors.doneAccent.withValues(alpha: 0.36),
       doneTransition,
     )!;
 
-    // 1. Construct v2 Body Path (拱顶 + 竖身 + 圆弧底)
-    final bodyPath = Path();
-    bodyPath.moveTo(bodyLeft, bodyTop + archHeight);
+    final Paint linePaint = Paint()
+      ..color = strokeColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = sw
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Unified geometry aligned with app_icon_1024.png & BrandBackpackIcon
+    final double bodyLeft = w * 0.21;
+    final double bodyRight = w * 0.79;
+    final double bodyWidth = bodyRight - bodyLeft;
+    final double archPeakY = h * 0.19;
+    final double archBaseY = h * 0.44;
+    final double bodyBottom = h * 0.90;
+    final double bodyHeight = bodyBottom - archPeakY;
+    final double bottomRadius = bodyWidth * 0.20;
+
+    // 1. Main Body Path (拱顶 + 竖直侧边 + 圆角底)
+    final Path bodyPath = Path();
+    bodyPath.moveTo(bodyLeft, archBaseY);
     if (isOpen) {
       bodyPath.quadraticBezierTo(
-        width / 2,
-        bodyTop + archHeight + min(16.0, height * 0.08),
+        w / 2,
+        archBaseY + min(14.0, h * 0.07),
         bodyRight,
-        bodyTop + archHeight,
+        archBaseY,
       );
     } else {
       bodyPath.cubicTo(
         bodyLeft,
-        bodyTop,
+        archPeakY,
         bodyRight,
-        bodyTop,
+        archPeakY,
         bodyRight,
-        bodyTop + archHeight,
+        archBaseY,
       );
     }
-    bodyPath.lineTo(bodyRight, bodyBottom - cornerRadius);
+    bodyPath.lineTo(bodyRight, bodyBottom - bottomRadius);
     bodyPath.arcToPoint(
-      Offset(bodyRight - cornerRadius, bodyBottom),
-      radius: Radius.circular(cornerRadius),
+      Offset(bodyRight - bottomRadius, bodyBottom),
+      radius: Radius.circular(bottomRadius),
     );
-    bodyPath.lineTo(bodyLeft + cornerRadius, bodyBottom);
+    bodyPath.lineTo(bodyLeft + bottomRadius, bodyBottom);
     bodyPath.arcToPoint(
-      Offset(bodyLeft, bodyBottom - cornerRadius),
-      radius: Radius.circular(cornerRadius),
+      Offset(bodyLeft, bodyBottom - bottomRadius),
+      radius: Radius.circular(bottomRadius),
     );
-    bodyPath.lineTo(bodyLeft, bodyTop + archHeight);
+    bodyPath.lineTo(bodyLeft, archBaseY);
     bodyPath.close();
 
-    // 2. Draw Soft Diffused Glow if hovered, dragged over, or done
+    // 2. Soft diffused glow only when actively hovered or done
     if (showGlow || isOpen || doneTransition > 0.2) {
       final Color glowColor = doneTransition > 0.2
-          ? AppColors.done.withValues(alpha: 0.18 * doneTransition)
-          : AppColors.textPrimary.withValues(alpha: 0.10);
+          ? AppColors.done.withValues(alpha: 0.16 * doneTransition)
+          : AppColors.textPrimary.withValues(alpha: 0.08);
       final Paint glowPaint = Paint()
         ..color = glowColor
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 22);
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
       canvas.drawPath(bodyPath, glowPaint);
     }
 
-    // 3. Draw Shoulder Straps (两侧双肩带弧线，位于包身后方)
-    final strapPaint = Paint()
-      ..color = Color.lerp(
-        AppColors.backpackHardware,
-        AppColors.doneAccent,
-        doneTransition,
-      )!
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = max(2.0, width * 0.026)
-      ..strokeCap = StrokeCap.round;
+    // 3. Top Arched Handle (顶部拱形提手)
+    final double handleWidth = w * 0.19;
+    final double handleHeight = h * 0.17;
+    final handleRect = Rect.fromCenter(
+      center: Offset(w / 2, archPeakY + handleHeight * 0.10),
+      width: handleWidth,
+      height: handleHeight,
+    );
+    canvas.drawArc(handleRect, pi, pi, false, linePaint);
 
+    // 4. Dual Upper Shoulder Straps (两侧外扩上肩带)
     final Path leftStrapPath = Path()
-      ..moveTo(bodyLeft + bodyWidth * 0.06, bodyTop + archHeight * 0.6)
+      ..moveTo(bodyLeft + bodyWidth * 0.14, archPeakY + h * 0.03)
       ..cubicTo(
-        width * 0.02,
-        height * 0.45,
-        width * 0.02,
-        height * 0.72,
-        bodyLeft + bodyWidth * 0.04,
-        bodyBottom - cornerRadius * 0.5,
+        w * 0.14,
+        h * 0.10,
+        w * 0.10,
+        h * 0.30,
+        bodyLeft - w * 0.03,
+        h * 0.50,
       );
-    canvas.drawPath(leftStrapPath, strapPaint);
+    canvas.drawPath(leftStrapPath, linePaint);
 
     final Path rightStrapPath = Path()
-      ..moveTo(bodyRight - bodyWidth * 0.06, bodyTop + archHeight * 0.6)
+      ..moveTo(bodyRight - bodyWidth * 0.14, archPeakY + h * 0.03)
       ..cubicTo(
-        width * 0.98,
-        height * 0.45,
-        width * 0.98,
-        height * 0.72,
-        bodyRight - bodyWidth * 0.04,
-        bodyBottom - cornerRadius * 0.5,
+        w * 0.86,
+        h * 0.10,
+        w * 0.90,
+        h * 0.30,
+        bodyRight + w * 0.03,
+        h * 0.50,
       );
-    canvas.drawPath(rightStrapPath, strapPaint);
+    canvas.drawPath(rightStrapPath, linePaint);
 
-    // 4. Draw Handle (提手)
-    final handlePaint = Paint()
-      ..color = AppColors.backpackHardware
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = max(2.5, width * 0.026)
-      ..strokeCap = StrokeCap.round;
+    // 5. Dual Side Pockets (双侧圆弧副袋)
+    final double sideTop = h * 0.55;
+    final double sideBottom = bodyBottom - bottomRadius * 0.55;
+    final double sideOut = w * 0.09;
+    final double sideR = (sideBottom - sideTop) * 0.36;
 
-    final handleRect = Rect.fromCenter(
-      center: Offset(width / 2, bodyTop + 2),
-      width: handleWidth,
-      height: handleHeight * 1.8,
+    final Path leftSidePocket = Path()
+      ..moveTo(bodyLeft, sideTop)
+      ..cubicTo(
+        bodyLeft - sideOut * 1.15,
+        sideTop + sideR * 0.2,
+        bodyLeft - sideOut * 1.15,
+        sideBottom - sideR * 0.2,
+        bodyLeft,
+        sideBottom,
+      );
+    canvas.drawPath(leftSidePocket, linePaint);
+
+    final Path rightSidePocket = Path()
+      ..moveTo(bodyRight, sideTop)
+      ..cubicTo(
+        bodyRight + sideOut * 1.15,
+        sideTop + sideR * 0.2,
+        bodyRight + sideOut * 1.15,
+        sideBottom - sideR * 0.2,
+        bodyRight,
+        sideBottom,
+      );
+    canvas.drawPath(rightSidePocket, linePaint);
+
+    // 6. Body Background Fill
+    canvas.drawPath(
+      bodyPath,
+      Paint()
+        ..color = bodyBgColor
+        ..style = PaintingStyle.fill,
     );
-    canvas.drawArc(handleRect, pi, pi, false, handlePaint);
 
-    // Draw body background
-    final bgPaint = Paint()
-      ..color = bodyBgColor
-      ..style = PaintingStyle.fill;
-    canvas.drawPath(bodyPath, bgPaint);
-
-    // 5. Draw Water Level Fill: dynamic dual sine-wave liquid (填充水位)
-    if (progress > 0.0) {
+    // 7. Flat Liquid Progress Fill (clean dual sine-wave, no bubbles or 3D highlight)
+    final double clampedProgress = progress.clamp(0.0, 1.0);
+    if (clampedProgress > 0.0) {
       canvas.save();
       canvas.clipPath(bodyPath);
 
-      final double clampedProgress = progress.clamp(0.0, 1.0);
       final fillHeight = (bodyHeight - 2) * clampedProgress;
       final waterTop = bodyBottom - fillHeight;
 
       if (fillHeight > 0) {
         final double waveAmp = (clampedProgress > 0.02 && clampedProgress < 0.98)
-            ? (height * 0.026)
-            : (height * 0.006);
+            ? (h * 0.020)
+            : (h * 0.004);
 
-        // Back wave (secondary crest)
+        // Back wave
         final Path backWavePath = Path()..moveTo(0, bodyBottom);
-        for (double x = 0; x <= width; x += 4) {
+        for (double x = 0; x <= w; x += 4) {
           final double y = waterTop +
-              sin((x / width * 2 * pi) - wavePhase + 1.2) * (waveAmp * 1.15);
+              sin((x / w * 2 * pi) - wavePhase + 1.2) * (waveAmp * 1.1);
           backWavePath.lineTo(x, y);
         }
-        backWavePath.lineTo(width, bodyBottom);
+        backWavePath.lineTo(w, bodyBottom);
         backWavePath.close();
         canvas.drawPath(backWavePath, Paint()..color = backWaveColor);
 
-        // Front wave (primary liquid)
+        // Front wave
         final Path frontWavePath = Path()..moveTo(0, bodyBottom);
-        for (double x = 0; x <= width; x += 4) {
+        for (double x = 0; x <= w; x += 4) {
           final double y =
-              waterTop + sin((x / width * 2 * pi) + wavePhase) * waveAmp;
+              waterTop + sin((x / w * 2 * pi) + wavePhase) * waveAmp;
           frontWavePath.lineTo(x, y);
         }
-        frontWavePath.lineTo(width, bodyBottom);
+        frontWavePath.lineTo(w, bodyBottom);
         frontWavePath.close();
         canvas.drawPath(frontWavePath, Paint()..color = waterColor);
-
-        // Rising effervescent bubbles inside liquid when width >= 80
-        if (width >= 80 && clampedProgress > 0.15) {
-          final Paint bubblePaint = Paint()
-            ..color = Colors.white.withValues(alpha: 0.28)
-            ..style = PaintingStyle.fill;
-          for (int i = 0; i < 4; i++) {
-            final double bx = width * (0.22 + i * 0.19);
-            final double cycle = ((wavePhase / (2 * pi)) + i * 0.27) % 1.0;
-            final double by = bodyBottom - (fillHeight * 0.85 * cycle);
-            if (by > waterTop + 6) {
-              canvas.drawCircle(Offset(bx, by), 2.5 + (i % 2) * 1.5, bubblePaint);
-            }
-          }
-        }
       }
       canvas.restore();
     }
 
-    // Subtle 3D inner highlight along top-left dome edge
-    final Paint highlightPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = max(1.5, width * 0.018)
-      ..strokeCap = StrokeCap.round;
-    final Path highlightPath = Path()
-      ..moveTo(bodyLeft + 3, bodyTop + archHeight)
-      ..cubicTo(
-        bodyLeft + 3,
-        bodyTop + 3,
-        width * 0.35,
-        bodyTop + 2,
-        width * 0.42,
-        bodyTop + 4,
-      );
-    canvas.drawPath(highlightPath, highlightPaint);
-
-    // 6. Front lower curved pocket (圆弧前袋与缝线)
-    final double pocketTop = bodyTop + bodyHeight * 0.58;
-    final double pocketBottom = bodyBottom - 2;
-    final double pocketLeft = bodyLeft + bodyWidth * 0.08;
-    final double pocketRight = bodyRight - bodyWidth * 0.08;
-    final double pocketRadius = cornerRadius * 0.7;
+    // 8. Front Pocket & Horizontal Zipper (圆弧前袋与横拉链，替代旧顶部拉链)
+    final double pocketLeft = bodyLeft + bodyWidth * 0.13;
+    final double pocketRight = bodyRight - bodyWidth * 0.13;
+    final double pocketWidth = pocketRight - pocketLeft;
+    final double pocketTop = h * 0.59;
+    final double pocketBottom = bodyBottom - sw * 1.0;
+    final double pocketRadius = bottomRadius * 0.85;
 
     final RRect pocketRRect = RRect.fromRectAndCorners(
       Rect.fromLTRB(pocketLeft, pocketTop, pocketRight, pocketBottom),
       topLeft: Radius.circular(pocketRadius),
       topRight: Radius.circular(pocketRadius),
-      bottomLeft: Radius.circular(cornerRadius * 0.8),
-      bottomRight: Radius.circular(cornerRadius * 0.8),
+      bottomLeft: Radius.circular(bottomRadius * 0.65),
+      bottomRight: Radius.circular(bottomRadius * 0.65),
     );
 
-    final Color pocketStrokeColor = Color.lerp(
-      AppColors.backpackHardware.withValues(alpha: width >= 60 ? 0.35 : 0.60),
-      AppColors.doneAccent.withValues(alpha: 0.60),
-      doneTransition,
-    )!;
+    // When liquid covers the lower pocket, switch pocket lines to crisp onDark so they stay legible
+    final bool liquidCoversPocket = clampedProgress > 0.35;
+    final Color pocketLineColor = liquidCoversPocket
+        ? AppColors.onDark.withValues(alpha: 0.90)
+        : strokeColor;
 
-    canvas.drawRRect(
-      pocketRRect,
-      Paint()
-        ..color = pocketStrokeColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = max(1.2, width * 0.016),
-    );
-
-    // 7. Draw Zipper (拉链与按比例缩放拉链头，修复 40dp 黑块)
-    final double zipperY = bodyTop + archHeight * 0.88;
-    final double zipperLeft = bodyLeft + bodyWidth * 0.10;
-    final double zipperRight = bodyRight - bodyWidth * 0.10;
-    final double zipperSpan = zipperRight - zipperLeft;
-
-    final zipperLinePaint = Paint()
-      ..color = AppColors.backpackHardware.withValues(alpha: 0.55)
+    final Paint pocketPaint = Paint()
+      ..color = pocketLineColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = max(1.2, width * 0.014);
+      ..strokeWidth = sw * 0.92
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
 
-    final isSmallSize = width < 60;
-    final double dashWidth = isSmallSize ? 3.0 : 4.0;
-    final double dashSpace = isSmallSize ? 2.0 : 3.0;
-    double currentX = zipperLeft;
-    while (currentX < zipperRight) {
-      final double endX = min(currentX + dashWidth, zipperRight);
-      canvas.drawLine(Offset(currentX, zipperY), Offset(endX, zipperY), zipperLinePaint);
-      currentX += dashWidth + dashSpace;
-    }
+    canvas.drawRRect(pocketRRect, pocketPaint);
 
-    // Zipper Slider (拉链头): size < 60 时按 size * 0.06 缩放，不设大下限
-    final double sliderWidth = isSmallSize ? width * 0.06 : max(8.0, width * 0.07);
-    final double sliderHeight = isSmallSize ? height * 0.08 : max(12.0, height * 0.07);
-
-    final double targetSliderX = isOpen
-        ? zipperLeft + 2.0
-        : zipperLeft + (zipperSpan * zipperProgress.clamp(0.0, 1.0));
-    final double sliderX = targetSliderX.clamp(
-      zipperLeft + sliderWidth / 2,
-      zipperRight - sliderWidth / 2,
+    // Horizontal zipper line inside front pocket
+    final double zipperY = pocketTop + (pocketBottom - pocketTop) * 0.34;
+    final double zipperLeft = pocketLeft + pocketWidth * 0.12;
+    final double zipperRight = pocketRight - pocketWidth * 0.12;
+    canvas.drawLine(
+      Offset(zipperLeft, zipperY),
+      Offset(zipperRight, zipperY),
+      pocketPaint,
     );
 
-    final sliderPaint = Paint()
-      ..color = AppColors.backpackHardware
-      ..style = PaintingStyle.fill;
-
-    final sliderRect = RRect.fromRectAndRadius(
-      Rect.fromCenter(
-        center: Offset(sliderX, zipperY),
-        width: sliderWidth,
-        height: sliderHeight,
-      ),
-      Radius.circular(isSmallSize ? 1.5 : 3.0),
-    );
-    canvas.drawRRect(sliderRect, sliderPaint);
-
-    // Zipper pull tab (拉片): size < 60 时隐藏长拉片，彻底消除 40dp 黑块
-    if (!isSmallSize) {
-      final pullTabPath = Path()
-        ..moveTo(sliderX - 2.5, zipperY + 4)
-        ..lineTo(sliderX + 2.5, zipperY + 4)
-        ..lineTo(sliderX + 2.0, zipperY + 14)
-        ..lineTo(sliderX - 2.0, zipperY + 14)
-        ..close();
-      canvas.drawPath(pullTabPath, sliderPaint);
+    // Animated zipper pull tab along the front pocket horizontal zipper
+    if (w >= 28) {
+      // At rest (zipperProgress == 1.0) or default, sits on left side like app_icon_1024;
+      // during all-packed zipper slide (0 -> 1), glides across the front pocket zipper.
+      final double pullX = isOpen
+          ? zipperLeft + (zipperRight - zipperLeft) * 0.12
+          : zipperLeft + (zipperRight - zipperLeft) * (0.14 + 0.72 * (1.0 - zipperProgress.clamp(0.0, 1.0)));
+      final double pullLen = (pocketBottom - zipperY) * 0.48;
+      canvas.drawLine(
+        Offset(pullX, zipperY),
+        Offset(pullX, zipperY + pullLen),
+        pocketPaint,
+      );
     }
 
-    // 8. Draw Minimalist Completion Check Badge when done (居中对勾)
+    // 9. Flat Centered Checkmark when done (无圆底边框，与定稿图标一致)
     if (smileOpacity > 0.0) {
-      final Offset badgeCenter = Offset(width / 2, bodyTop + bodyHeight * 0.44);
-      final double badgeRadius = max(7.0, width * 0.13);
-
-      final Paint badgeBgPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.22 * smileOpacity)
-        ..style = PaintingStyle.fill;
-      canvas.drawCircle(badgeCenter, badgeRadius, badgeBgPaint);
-
-      final Paint badgeRingPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.55 * smileOpacity)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = max(1.0, width * 0.012);
-      canvas.drawCircle(badgeCenter, badgeRadius, badgeRingPaint);
+      final Color checkColor = clampedProgress > 0.55
+          ? AppColors.onDark.withValues(alpha: smileOpacity)
+          : AppColors.done.withValues(alpha: smileOpacity);
 
       final Path checkPath = Path()
-        ..moveTo(badgeCenter.dx - badgeRadius * 0.38, badgeCenter.dy + badgeRadius * 0.02)
-        ..lineTo(badgeCenter.dx - badgeRadius * 0.08, badgeCenter.dy + badgeRadius * 0.32)
-        ..lineTo(badgeCenter.dx + badgeRadius * 0.42, badgeCenter.dy - badgeRadius * 0.26);
+        ..moveTo(w * 0.40, h * 0.41)
+        ..lineTo(w * 0.47, h * 0.48)
+        ..lineTo(w * 0.60, h * 0.34);
 
       final Paint checkPaint = Paint()
-        ..color = Colors.white.withValues(alpha: smileOpacity)
+        ..color = checkColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = max(1.8, width * 0.026)
+        ..strokeWidth = max(2.2, sw * 1.15)
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
       canvas.drawPath(checkPath, checkPaint);
     }
 
-    // 9. Draw Body Stroke
-    final strokePaint = Paint()
-      ..color = strokeColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = max(2.0, width * 0.028)
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.drawPath(bodyPath, strokePaint);
+    // 10. Crisp Main Body Outline Stroke
+    canvas.drawPath(bodyPath, linePaint);
   }
 
   @override

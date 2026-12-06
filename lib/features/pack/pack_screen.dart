@@ -11,8 +11,11 @@ import '../../domain/models/pack_models.dart';
 import '../../shared/constants/emoji_presets.dart';
 import '../../shared/services/audio_service.dart';
 import '../../shared/services/haptic_service.dart';
+import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/brand_backpack_icon.dart';
 import '../../shared/widgets/dashed_border.dart';
+import '../../shared/widgets/empty_state_card.dart';
+import '../../shared/widgets/floating_pill_button.dart';
 import 'backpack_widget.dart';
 import 'item_card_widget.dart';
 import 'mnemonic_bar.dart';
@@ -63,7 +66,7 @@ class _PackScreenState extends ConsumerState<PackScreen>
   Animation<double>? _flightProgress;
   Offset _flightFromGlobal = Offset.zero;
   Offset Function() _flightToGlobal = _zeroOffset;
-  Size _flightCardSize = const Size(110, 86);
+  Size _flightCardSize = const Size(110, 96);
   double _flightArcLift = 0.0;
   Animation<double>? _flightScaleAnimation;
   Animation<double>? _flightOpacityAnimation;
@@ -352,20 +355,27 @@ class _PackScreenState extends ConsumerState<PackScreen>
     if (mounted) setState(() {});
   }
 
+  bool get _isReducedMotion =>
+      ref.read(reducedMotionProvider) || MediaQuery.disableAnimationsOf(context);
+
   Size _flightSizeFor(PackItemModel item) =>
-      _getItemSize(item.listItemId) ?? _cardSlotSize ?? const Size(110, 86);
+      _getItemSize(item.listItemId) ?? _cardSlotSize ?? const Size(110, 96);
 
   /// Drop into backpack (Section 6.2)
   void _executeDropIntoBackpack(PackItemModel item, Offset currentPos) {
     final mouthPos = _getBackpackMouthGlobalPosition() ?? currentPos;
-    final reducedMotion = ref.read(reducedMotionProvider);
+    final reducedMotion = _isReducedMotion;
+    if (reducedMotion) {
+      _commitPackItem(item);
+      return;
+    }
 
     _startFlight(
       item: item,
       fromGlobal: currentPos,
       toGlobal: () => mouthPos,
       size: _flightSizeFor(item),
-      duration: Duration(milliseconds: reducedMotion ? 150 : 220),
+      duration: const Duration(milliseconds: 220),
       positionCurve: Curves.easeIn,
       scaleBegin: 1.08,
       scaleEnd: 0.2,
@@ -378,16 +388,17 @@ class _PackScreenState extends ConsumerState<PackScreen>
 
   /// Drop outside drop zone -> Spring fly back (Section 6.1)
   void _handleFlyBack(PackItemModel item) {
+    final reducedMotion = _isReducedMotion;
+    if (reducedMotion) return;
     final from = _currentPointer ?? Offset.zero;
     final fallback = _cardSlotCenter ?? from;
-    final reducedMotion = ref.read(reducedMotionProvider);
 
     _startFlight(
       item: item,
       fromGlobal: from,
       toGlobal: _slotCenterResolver(item.listItemId, fallback),
       size: _flightSizeFor(item),
-      duration: Duration(milliseconds: reducedMotion ? 150 : 280),
+      duration: const Duration(milliseconds: 280),
       positionCurve: Curves.easeOutBack,
       scaleBegin: 1.08,
       scaleEnd: 1.0,
@@ -413,27 +424,27 @@ class _PackScreenState extends ConsumerState<PackScreen>
 
   /// Click unpacked card flies into backpack (Section 6.3)
   void _executeClickPack(PackItemModel item) {
+    final reducedMotion = _isReducedMotion;
     final slotPos = _getItemGlobalCenter(item.listItemId);
     final mouthPos = _getBackpackMouthGlobalPosition();
-    if (slotPos == null || mouthPos == null) {
+    if (reducedMotion || slotPos == null || mouthPos == null) {
       _commitPackItem(item);
       return;
     }
 
-    final reducedMotion = ref.read(reducedMotionProvider);
     _startFlight(
       item: item,
       fromGlobal: slotPos,
       toGlobal: () => mouthPos,
       size: _flightSizeFor(item),
-      duration: Duration(milliseconds: reducedMotion ? 150 : 400),
+      duration: const Duration(milliseconds: 400),
       positionCurve: Curves.easeInOut,
       scaleBegin: 1.0,
       scaleEnd: 0.2,
       scaleCurve: Curves.easeIn,
       opacityBegin: 1.0,
       opacityEnd: 0.0,
-      arcLift: reducedMotion ? 0.0 : 42.0,
+      arcLift: 42.0,
       onCompleted: () => _commitPackItem(item),
     );
   }
@@ -485,20 +496,21 @@ class _PackScreenState extends ConsumerState<PackScreen>
     if (!mounted) return;
 
     // 4. Flight animation: pops out from backpack mouth to slot
-    final reducedMotion = ref.read(reducedMotionProvider);
+    final reducedMotion = _isReducedMotion;
+    if (reducedMotion) return;
     _startFlight(
       item: item,
       fromGlobal: mouthPos,
       toGlobal: _slotCenterResolver(item.listItemId, mouthPos),
       size: size,
-      duration: Duration(milliseconds: reducedMotion ? 150 : 320),
+      duration: const Duration(milliseconds: 320),
       positionCurve: Curves.easeOutBack,
       scaleBegin: 0.4,
       scaleEnd: 1.0,
       scaleCurve: Curves.easeOut,
       opacityBegin: 0.2,
       opacityEnd: 1.0,
-      arcLift: reducedMotion ? 0.0 : 28.0,
+      arcLift: 28.0,
     );
   }
 
@@ -604,7 +616,7 @@ class _PackScreenState extends ConsumerState<PackScreen>
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.edit_outlined),
+                  leading: const Icon(Icons.edit_rounded),
                   title: const Text('编辑清单'),
                   onTap: () {
                     Navigator.pop(sheetContext);
@@ -612,7 +624,7 @@ class _PackScreenState extends ConsumerState<PackScreen>
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.delete_outline, color: AppColors.danger),
+                  leading: const Icon(Icons.delete_rounded, color: AppColors.danger),
                   title: const Text(
                     '从清单删除',
                     style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w500),
@@ -806,7 +818,8 @@ class _PackScreenState extends ConsumerState<PackScreen>
     final itemsAsync = ref.watch(
       sessionItemsStreamProvider((sessionId: _session!.id, listId: widget.checklistId)),
     );
-    final reducedMotion = ref.watch(reducedMotionProvider);
+    final reducedMotion = ref.watch(reducedMotionProvider) ||
+        MediaQuery.disableAnimationsOf(context);
 
     return itemsAsync.when(
       loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
@@ -816,30 +829,15 @@ class _PackScreenState extends ConsumerState<PackScreen>
           child: Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Container(
+              child: AppCard(
+                variant: AppCardVariant.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: AppColors.shadowSoft,
-                      blurRadius: 20,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
-                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
+                    Text(
                       '加载装包清单失败，请重试',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.3,
-                        color: AppColors.textPrimary,
-                      ),
+                      style: Theme.of(context).textTheme.titleLarge,
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -987,15 +985,39 @@ class _PackScreenState extends ConsumerState<PackScreen>
                           child: _buildHighRiskBanner(unpackedHighRisk),
                         ),
 
-                      // 3. Grid of Cards + High-Risk Banner or Empty State
+                      // 3. Grid of Cards + High-Risk Banner or Empty State (with bottom fade into backpack dock)
                       Expanded(
                         child: items.isEmpty
                             ? _buildEmptyState()
-                            : _buildItemsList(
-                                items,
-                                unpackedHighRisk,
-                                compactMode: compactMode,
-                                reducedMotion: reducedMotion,
+                            : Stack(
+                                children: [
+                                  _buildItemsList(
+                                    items,
+                                    unpackedHighRisk,
+                                    compactMode: compactMode,
+                                    reducedMotion: reducedMotion,
+                                  ),
+                                  Positioned(
+                                    left: 0,
+                                    right: 0,
+                                    bottom: 0,
+                                    height: 20,
+                                    child: IgnorePointer(
+                                      child: DecoratedBox(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: [
+                                              AppColors.background.withValues(alpha: 0.0),
+                                              AppColors.background,
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                       ),
 
@@ -1007,7 +1029,7 @@ class _PackScreenState extends ConsumerState<PackScreen>
                   // Floating dragged card (Section 6.1)
                   if (_draggingItem != null && _currentPointer != null)
                     Builder(builder: (_) {
-                      final size = _cardSlotSize ?? const Size(110, 86);
+                      final size = _cardSlotSize ?? const Size(110, 96);
                       final c = _toOverlayLocal(_currentPointer!);
                       return Positioned(
                         left: c.dx - size.width / 2,
@@ -1087,150 +1109,90 @@ class _PackScreenState extends ConsumerState<PackScreen>
     List<PackItemModel> items, {
     bool compactMode = false,
   }) {
-    final pillHeight = compactMode ? 28.0 : 36.0;
-    final hitHeight = compactMode ? 36.0 : 48.0;
-    const pillShadow = [
-      BoxShadow(
-        color: AppColors.shadowSoft,
-        blurRadius: 12,
-        offset: Offset(0, 3),
-      ),
-    ];
+    final textTheme = Theme.of(context).textTheme;
 
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16, vertical: compactMode ? 2 : 2),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.fromLTRB(16, compactMode ? 4 : 6, 16, compactMode ? 4 : 8),
+      child: Row(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Semantics(
-                button: true,
-                label: '返回',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    HapticService.selection();
-                    _handleBackPress(items);
-                  },
-                  child: SizedBox(
-                    height: hitHeight,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        height: pillHeight,
-                        constraints: const BoxConstraints(minWidth: 72),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppColors.card,
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: pillShadow,
-                        ),
-                        child: const Text(
-                          '‹ 返回',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+          FloatingPillButton.back(
+            onTap: () {
+              HapticService.selection();
+              _handleBackPress(items);
+            },
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    _checklist!.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: (compactMode
+                            ? textTheme.titleLarge
+                            : textTheme.headlineMedium)
+                        ?.copyWith(color: AppColors.textPrimary),
+                  ),
+                ),
+                if (isAllPacked) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.doneLight,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '已带齐',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: AppColors.done,
                       ),
                     ),
                   ),
-                ),
-              ),
-              Semantics(
-                button: true,
-                label: '编辑清单',
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    HapticService.selection();
-                    _openEditor();
-                  },
-                  child: SizedBox(
-                    height: hitHeight,
-                    child: Align(
-                      alignment: Alignment.centerRight,
-                      child: Container(
-                        height: pillHeight,
-                        constraints: const BoxConstraints(minWidth: 68),
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppColors.card,
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: pillShadow,
-                        ),
-                        child: const Text(
-                          '编辑',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: AppColors.textPrimary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                ] else if (!allSkipped) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: AppColors.orangeLight,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '差 $remainingCount 件',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: AppColors.orange,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _checklist!.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: compactMode ? 19 : 23,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.4,
-              height: 1.28,
-              color: AppColors.textPrimary,
-            ),
-          ),
-          const SizedBox(height: 4),
-          if (isAllPacked)
-            const Text(
-              '全部装好了',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: AppColors.done,
-              ),
-            )
-          else if (!allSkipped)
-            Text.rich(
-              TextSpan(
-                style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
-                children: [
-                  const TextSpan(text: '还差 '),
-                  TextSpan(
-                    text: '$remainingCount 件',
-                    style: const TextStyle(
-                      color: AppColors.orange,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const TextSpan(text: ' · 把东西拖进包里'),
                 ],
-              ),
+              ],
             ),
+          ),
+          const SizedBox(width: 10),
+          FloatingPillButton(
+            label: '编辑',
+            semanticsLabel: '编辑清单',
+            onTap: () {
+              HapticService.selection();
+              _openEditor();
+            },
+          ),
         ],
       ),
     );
   }
 
   Widget _buildHighRiskBanner(List<PackItemModel> unpackedHighRisk) {
+    final textTheme = Theme.of(context).textTheme;
     final canCollapse = unpackedHighRisk.length > 2;
     final isExpanded = canCollapse && _highRiskBannerExpanded;
     final String text = (!canCollapse || isExpanded)
-        ? '🔴 ${unpackedHighRisk.map((e) => e.name).join('、')} 你以前忘过，先装它们'
-        : '🔴 ${unpackedHighRisk.take(2).map((e) => e.name).join('、')} 等 ${unpackedHighRisk.length} 件你以前忘过，先装它们';
+        ? '${unpackedHighRisk.map((e) => e.name).join('、')} 你以前忘过，先装它们'
+        : '${unpackedHighRisk.take(2).map((e) => e.name).join('、')} 等 ${unpackedHighRisk.length} 件你以前忘过，先装它们';
 
     return Semantics(
       button: canCollapse,
@@ -1245,39 +1207,47 @@ class _PackScreenState extends ConsumerState<PackScreen>
                 setState(() => _highRiskBannerExpanded = !_highRiskBannerExpanded);
               }
             : null,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            color: AppColors.dangerLight,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: AppColors.danger.withValues(alpha: 0.22),
-              width: 0.8,
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  text,
-                  maxLines: isExpanded ? null : 1,
-                  overflow: isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: AppColors.danger,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: canCollapse ? 48 : 38),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.dangerLight,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: AppColors.danger.withValues(alpha: 0.22),
+                width: 0.8,
               ),
-              if (canCollapse) ...[
-                const SizedBox(width: 4),
-                Icon(
-                  isExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                  size: 18,
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_rounded,
+                  size: 16,
                   color: AppColors.danger,
                 ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    text,
+                    maxLines: isExpanded ? null : 1,
+                    overflow: isExpanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: AppColors.danger,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (canCollapse) ...[
+                  const SizedBox(width: 4),
+                  Icon(
+                    isExpanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+                    size: 18,
+                    color: AppColors.danger,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),
@@ -1296,7 +1266,7 @@ class _PackScreenState extends ConsumerState<PackScreen>
       key: _gridAreaKey,
       controller: _scrollController,
       physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
       child: Column(
         children: [
           if (compactMode && unpackedHighRisk.isNotEmpty) ...[
@@ -1309,7 +1279,7 @@ class _PackScreenState extends ConsumerState<PackScreen>
               items: items,
               reducedMotion: reducedMotion,
             ),
-          // 3-columns Grid of item cards (Section 5.2)
+          // 3-columns Grid of item cards (adaptive min-height >= 96dp)
           LayoutBuilder(
             builder: (context, constraints) {
               const double spacing = 10.0;
@@ -1326,7 +1296,6 @@ class _PackScreenState extends ConsumerState<PackScreen>
                   return SizedBox(
                     key: itemKey,
                     width: cardWidth,
-                    height: 86,
                     child: Listener(
                       onPointerDown: (e) => _onPointerDown(e, item),
                       onPointerMove: (e) => _onPointerMove(e, item),
@@ -1355,56 +1324,13 @@ class _PackScreenState extends ConsumerState<PackScreen>
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.shadowLight,
-                blurRadius: 20,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Column(
+        child: EmptyStateCard(
+          title: '先往清单里加点东西',
+          subtitle: '点下方常用物品一键加入当前清单',
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+          action: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(
-                  color: AppColors.primaryLight,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: const BrandBackpackIcon(
-                  size: 26,
-                  strokeWidth: 2.0,
-                  strokeColor: AppColors.primary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                '先往清单里加点东西',
-                style: TextStyle(
-                  fontSize: 16,
-                  color: AppColors.textPrimary,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.3,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                '点下方常用物品一键加入当前清单',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -1412,8 +1338,18 @@ class _PackScreenState extends ConsumerState<PackScreen>
                 children: EmojiPresets.commonShortcuts.take(6).map((name) {
                   return ActionChip(
                     backgroundColor: AppColors.background,
-                    side: const BorderSide(color: AppColors.borderStrong, width: 0.8),
-                    label: Text('$name ${EmojiPresets.matchEmoji(name)}'),
+                    side: const BorderSide(color: AppColors.border, width: 0.8),
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ChecklistAvatar(
+                          emoji: EmojiPresets.matchEmoji(name),
+                          size: 15,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(name),
+                      ],
+                    ),
                     onPressed: () => _addQuickItemToCurrentChecklist(name),
                   );
                 }).toList(),
@@ -1421,7 +1357,7 @@ class _PackScreenState extends ConsumerState<PackScreen>
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: _openEditor,
-                icon: const Icon(Icons.edit_outlined, size: 16),
+                icon: const Icon(Icons.edit_rounded, size: 16),
                 label: const Text('编辑更多物品'),
               ),
             ],
@@ -1440,26 +1376,23 @@ class _PackScreenState extends ConsumerState<PackScreen>
     double availH,
     int itemCount,
   ) {
+    final textTheme = Theme.of(context).textTheme;
     final double backpackH;
     final EdgeInsets padding;
     final double gap;
-    final double textSize;
 
     if (availH < 420) {
       backpackH = (availH * 0.22).clamp(64.0, 96.0);
       padding = const EdgeInsets.only(top: 2, bottom: 4);
-      gap = 2.0;
-      textSize = 12.0;
-    } else if (itemCount > 6) {
-      backpackH = (availH * 0.22).clamp(140.0, 165.0);
-      padding = const EdgeInsets.only(top: 4, bottom: 8);
       gap = 4.0;
-      textSize = 15.0;
+    } else if (itemCount > 6) {
+      backpackH = (availH * 0.21).clamp(132.0, 158.0);
+      padding = const EdgeInsets.only(top: 2, bottom: 8);
+      gap = 6.0;
     } else {
-      backpackH = (availH * 0.30).clamp(140.0, 220.0);
-      padding = const EdgeInsets.only(top: 8, bottom: 12);
+      backpackH = (availH * 0.28).clamp(140.0, 200.0);
+      padding = const EdgeInsets.only(top: 4, bottom: 12);
       gap = 8.0;
-      textSize = 15.0;
     }
     final double backpackW = backpackH * 200.0 / 220.0;
 
@@ -1479,7 +1412,7 @@ class _PackScreenState extends ConsumerState<PackScreen>
       pillFg = AppColors.primary;
       pillBorder = AppColors.borderStrong;
     } else if (isAllPacked) {
-      statusText = '全部装好了 🎉';
+      statusText = '全部装好了';
       pillBg = AppColors.doneLight;
       pillFg = AppColors.done;
       pillBorder = null;
@@ -1493,7 +1426,6 @@ class _PackScreenState extends ConsumerState<PackScreen>
     final Widget dockContent = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Backpack Widget
         BackpackWidget(
           key: _backpackKey,
           progress: progress,
@@ -1504,57 +1436,70 @@ class _PackScreenState extends ConsumerState<PackScreen>
           height: backpackH,
         ),
         SizedBox(height: gap),
-        // Progress / Drop-Zone Status Capsule (Section 6.1)
         AnimatedContainer(
           key: const ValueKey('pack_status_pill'),
           duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
           padding: EdgeInsets.symmetric(
-            horizontal: availH < 420 ? 10 : 12,
-            vertical: availH < 420 ? 1 : 2,
+            horizontal: availH < 420 ? 12 : 14,
+            vertical: availH < 420 ? 3 : 6,
           ),
           decoration: BoxDecoration(
             color: pillBg,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             border: pillBorder != null
-                ? Border.all(color: pillBorder, width: 0.8)
+                ? Border.all(color: pillBorder, width: 0.5)
                 : null,
           ),
-          child: Text(
-            statusText,
-            style: TextStyle(
-              fontSize: textSize,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.2,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: pillFg,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isAllPacked && !isDragging) ...[
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 16,
+                  color: AppColors.done,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                statusText,
+                style: (availH < 420 ? textTheme.labelSmall : textTheme.labelLarge)
+                    ?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  color: pillFg,
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
 
+    // Permanent padding keeps drop-zone width rock-steady when drag starts/ends
     return Container(
       key: _backpackAreaKey,
       padding: padding,
-      child: isDragging
-          ? CustomPaint(
-              key: const ValueKey('pack_drop_zone_halo'),
-              painter: DashedBorderPainter(
+      child: CustomPaint(
+        key: isDragging ? const ValueKey('pack_drop_zone_halo') : null,
+        painter: isDragging
+            ? DashedBorderPainter(
                 color: _isHoveringDropZone ? AppColors.primary : AppColors.borderStrong,
                 strokeWidth: _isHoveringDropZone ? 1.8 : 1.3,
                 radius: 24.0,
                 dashLength: 7.0,
                 dashGap: 5.0,
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: availH < 420 ? 12 : 20,
-                ),
-                child: dockContent,
-              ),
-            )
-          : dockContent,
+              )
+            : null,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: availH < 420 ? 12 : 20,
+            vertical: availH < 420 ? 4 : 10,
+          ),
+          child: dockContent,
+        ),
+      ),
     );
   }
 }

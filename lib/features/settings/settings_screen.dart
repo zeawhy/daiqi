@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../shared/services/audio_service.dart';
 import '../../shared/services/haptic_service.dart';
 import '../../shared/services/notification_service.dart';
+import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/brand_backpack_icon.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -121,23 +122,29 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
     }
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(BuildContext context, String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 2, 6, 6),
+      padding: const EdgeInsets.fromLTRB(6, 2, 6, 8),
       child: Text(
         title,
-        style: const TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          letterSpacing: 0.6,
-          color: AppColors.textSecondary,
-        ),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.4,
+            ),
       ),
     );
   }
 
+  static const Widget _insetDivider = Divider(
+    height: 1,
+    indent: 70,
+    endIndent: 16,
+    color: AppColors.border,
+  );
+
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final reducedMotion = ref.watch(reducedMotionProvider);
 
     return Scaffold(
@@ -146,31 +153,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
         title: const Text('设置'),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 108),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-          // Section 1: Feedback & Motion
-          _buildSectionHeader('交互与反馈'),
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.shadowSoft,
-                  blurRadius: 24,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Card(
-              margin: EdgeInsets.zero,
-              elevation: 0,
-              color: AppColors.card,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: const BorderSide(color: AppColors.border, width: 0.5),
-              ),
+            // Section 1: Feedback & Motion
+            _buildSectionHeader(context, '交互与反馈'),
+            AppCard(
+              variant: AppCardVariant.primary,
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
                   SwitchListTile(
@@ -178,17 +169,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       width: 38,
                       height: 38,
                       decoration: const BoxDecoration(
-                        color: AppColors.pastelLavender,
+                        color: AppColors.secondaryBg,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
-                        Icons.volume_up_outlined,
+                        Icons.volume_up_rounded,
                         color: AppColors.textPrimary,
                         size: 20,
                       ),
                     ),
-                    title: const Text('声音', style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text('放进背包、取出及拉链音效'),
+                    title: Text('声音', style: textTheme.titleMedium),
+                    subtitle: Text('放进背包、取出及拉链音效', style: textTheme.bodyMedium),
                     value: _sound,
                     onChanged: (val) {
                       HapticService.selection();
@@ -198,13 +189,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       });
                     },
                   ),
-                  const Divider(height: 1, color: AppColors.border),
+                  _insetDivider,
                   SwitchListTile(
                     secondary: Container(
                       width: 38,
                       height: 38,
                       decoration: const BoxDecoration(
-                        color: AppColors.pastelSky,
+                        color: AppColors.secondaryBg,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
@@ -213,8 +204,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                         size: 20,
                       ),
                     ),
-                    title: const Text('震动', style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text('拖动、吸附及装包触感反馈'),
+                    title: Text('震动', style: textTheme.titleMedium),
+                    subtitle: Text('拖动、吸附及装包触感反馈', style: textTheme.bodyMedium),
                     value: _haptic,
                     onChanged: (val) {
                       setState(() {
@@ -226,23 +217,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       }
                     },
                   ),
-                  const Divider(height: 1, color: AppColors.border),
+                  _insetDivider,
                   SwitchListTile(
                     secondary: Container(
                       width: 38,
                       height: 38,
                       decoration: const BoxDecoration(
-                        color: AppColors.primaryLight,
+                        color: AppColors.secondaryBg,
                         shape: BoxShape.circle,
                       ),
                       child: const Icon(
-                        Icons.motion_photos_off_outlined,
+                        Icons.motion_photos_off_rounded,
                         color: AppColors.textPrimary,
                         size: 20,
                       ),
                     ),
-                    title: const Text('减少动效', style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text('开启后所有动画改为简单淡入淡出'),
+                    title: Text('减少动效', style: textTheme.titleMedium),
+                    subtitle: Text('开启后所有动画改为简单淡入淡出', style: textTheme.bodyMedium),
                     value: reducedMotion,
                     onChanged: (val) {
                       HapticService.selection();
@@ -252,30 +243,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 18),
+            const SizedBox(height: 18),
 
-          // Section 2: Permissions & Onboarding
-          _buildSectionHeader('通知与引导'),
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.shadowSoft,
-                  blurRadius: 24,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Card(
-              margin: EdgeInsets.zero,
-              elevation: 0,
-              color: AppColors.card,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: const BorderSide(color: AppColors.border, width: 0.5),
-              ),
+            // Section 2: Permissions & Onboarding
+            _buildSectionHeader(context, '通知与引导'),
+            AppCard(
+              variant: AppCardVariant.primary,
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 children: [
                   ListTile(
@@ -283,18 +257,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                       width: 38,
                       height: 38,
                       decoration: const BoxDecoration(
-                        color: AppColors.pastelAmber,
+                        color: AppColors.secondaryBg,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.notifications_active_outlined, color: AppColors.textPrimary, size: 20),
-                    ),
-                    title: const Text('通知权限', style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: Text(
-                      _notificationGranted ? '已开启' : '未开启，可能无法在设定时间收到装包提醒',
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: _notificationGranted ? AppColors.done : AppColors.textSecondary,
+                      child: const Icon(
+                        Icons.notifications_active_rounded,
+                        color: AppColors.textPrimary,
+                        size: 20,
                       ),
+                    ),
+                    title: Text('通知权限', style: textTheme.titleMedium),
+                    subtitle: Text(
+                      _notificationGranted
+                          ? '可按清单设定时间准时推送装包提醒'
+                          : '未开启，可能无法在设定时间收到装包提醒',
+                      style: textTheme.bodyMedium,
                     ),
                     trailing: _notificationGranted
                         ? Container(
@@ -303,16 +280,18 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                               color: AppColors.doneLight,
                               borderRadius: BorderRadius.circular(12),
                             ),
-                            child: const Row(
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(Icons.check_circle, color: AppColors.done, size: 15),
-                                SizedBox(width: 4),
+                                const Icon(
+                                  Icons.check_circle_rounded,
+                                  color: AppColors.done,
+                                  size: 15,
+                                ),
+                                const SizedBox(width: 4),
                                 Text(
                                   '已开启',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                  style: textTheme.labelSmall?.copyWith(
                                     color: AppColors.done,
                                   ),
                                 ),
@@ -325,20 +304,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                           ),
                     onTap: _notificationGranted ? null : _requestNotification,
                   ),
-                  const Divider(height: 1, color: AppColors.border),
+                  _insetDivider,
                   ListTile(
                     leading: Container(
                       width: 38,
                       height: 38,
                       decoration: const BoxDecoration(
-                        color: AppColors.pastelSky,
+                        color: AppColors.secondaryBg,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(Icons.school_outlined, color: AppColors.textPrimary, size: 20),
+                      child: const Icon(
+                        Icons.school_rounded,
+                        color: AppColors.textPrimary,
+                        size: 20,
+                      ),
                     ),
-                    title: const Text('重新播放引导', style: TextStyle(fontWeight: FontWeight.w600)),
-                    subtitle: const Text('查看首次装包操作互动演示', style: TextStyle(fontSize: 12)),
-                    trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                    title: Text('重新播放引导', style: textTheme.titleMedium),
+                    subtitle: Text('查看首次装包操作互动演示', style: textTheme.bodyMedium),
+                    trailing: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.textSecondary,
+                    ),
                     onTap: () {
                       HapticService.selection();
                       context.push('/onboarding');
@@ -347,30 +333,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 18),
+            const SizedBox(height: 18),
 
-          // Section 3: Data Management
-          _buildSectionHeader('数据管理'),
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.shadowSoft,
-                  blurRadius: 24,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Card(
-              margin: EdgeInsets.zero,
-              elevation: 0,
-              color: AppColors.card,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: const BorderSide(color: AppColors.border, width: 0.5),
-              ),
+            // Section 3: Data Management
+            _buildSectionHeader(context, '数据管理'),
+            AppCard(
+              variant: AppCardVariant.primary,
+              clipBehavior: Clip.antiAlias,
               child: ListTile(
                 leading: Container(
                   width: 38,
@@ -379,64 +348,58 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen>
                     color: AppColors.dangerLight,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.delete_sweep_outlined, color: AppColors.danger, size: 20),
+                  child: const Icon(
+                    Icons.delete_sweep_rounded,
+                    color: AppColors.danger,
+                    size: 20,
+                  ),
                 ),
-                title: const Text('清除所有遗忘记录', style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w600)),
-                subtitle: const Text('清空所有遗忘记录与高危标记', style: TextStyle(fontSize: 12)),
-                trailing: const Icon(Icons.chevron_right, color: AppColors.textSecondary),
+                title: Text(
+                  '清除所有遗忘记录',
+                  style: textTheme.titleMedium?.copyWith(color: AppColors.danger),
+                ),
+                subtitle: Text('清空所有遗忘记录与高危标记', style: textTheme.bodyMedium),
+                trailing: const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.textSecondary,
+                ),
                 onTap: _showClearRecordsDialog,
               ),
             ),
-          ),
-          const SizedBox(height: 18),
+            const SizedBox(height: 18),
 
-          // Section 4: About
-          _buildSectionHeader('关于'),
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: const [
-                BoxShadow(
-                  color: AppColors.shadowSoft,
-                  blurRadius: 24,
-                  offset: Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Card(
-              margin: EdgeInsets.zero,
-              elevation: 0,
-              color: AppColors.card,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: const BorderSide(color: AppColors.border, width: 0.5),
-              ),
+            // Section 4: About
+            _buildSectionHeader(context, '关于'),
+            AppCard(
+              variant: AppCardVariant.primary,
+              clipBehavior: Clip.antiAlias,
               child: ListTile(
                 leading: Container(
                   width: 38,
                   height: 38,
                   decoration: const BoxDecoration(
-                    color: AppColors.primaryLight,
+                    color: AppColors.secondaryBg,
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
                   child: const BrandBackpackIcon(
                     size: 20,
                     showCheck: true,
-                    strokeWidth: 1.8,
+                    strokeWidth: 1.7,
                     strokeColor: AppColors.textPrimary,
                     checkColor: AppColors.done,
                   ),
                 ),
-                title: const Text('关于「带齐了」', style: TextStyle(fontWeight: FontWeight.w600)),
-                subtitle: const Text('出门前 30 秒，确认带齐'),
-                trailing: const Text(
-                  'v1.0.0 (MVP)',
-                  style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+                title: Text('关于「带齐了」', style: textTheme.titleMedium),
+                subtitle: Text('出门前 30 秒，确认带齐', style: textTheme.bodyMedium),
+                trailing: Text(
+                  'v1.0.0',
+                  style: textTheme.bodyMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),
-          ),
           ],
         ),
       ),

@@ -1,5 +1,5 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -8,9 +8,10 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../domain/models/pack_models.dart';
 import '../../shared/services/haptic_service.dart';
+import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/brand_backpack_icon.dart';
 import '../../shared/widgets/dashed_border.dart';
-import '../../shared/widgets/mini_backpack.dart';
+import '../../shared/widgets/empty_state_card.dart';
 import '../onboarding/onboarding_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -59,23 +60,16 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen>
-    with SingleTickerProviderStateMixin {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   static const AssetImage _headerBackdropAsset =
       AssetImage('assets/images/home_header_bg.webp');
 
-  late AnimationController _floatController;
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0.0);
   bool _didPrecacheHeader = false;
 
   @override
   void initState() {
     super.initState();
-    _floatController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 2600),
-    )..repeat(reverse: true);
-
     // Ensure preset checklist is initialized on startup
     ref.read(checklistRepositoryProvider).ensurePresetChecklist();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -95,7 +89,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   void dispose() {
     _scrollOffset.dispose();
-    _floatController.dispose();
     super.dispose();
   }
 
@@ -124,21 +117,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   Widget build(BuildContext context) {
     final checklistsAsync = ref.watch(allChecklistsStreamProvider);
+    final textTheme = Theme.of(context).textTheme;
     final reducedMotion =
         ref.watch(reducedMotionProvider) || MediaQuery.disableAnimationsOf(context);
-    if (reducedMotion) {
-      if (_floatController.isAnimating) {
-        _floatController.stop();
-        _floatController.value = 0.0;
-      }
-    } else if (!_floatController.isAnimating) {
-      _floatController.repeat(reverse: true);
-    }
 
     final double topInset = MediaQuery.paddingOf(context).top;
     final double backdropHeight = (topInset + 196.0).clamp(215.0, 280.0);
 
-    return Scaffold(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: AppTheme.lightSystemUiOverlayStyle,
+      child: Scaffold(
       backgroundColor: AppColors.background,
       body: Stack(
         children: [
@@ -256,30 +244,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           error: (e, _) => Center(
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Container(
+              child: AppCard(
+                variant: AppCardVariant.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: AppColors.shadowSoft,
-                      blurRadius: 20,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
-                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text(
+                    Text(
                       '加载清单失败，请重试',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.3,
-                        color: AppColors.textPrimary,
-                      ),
+                      style: textTheme.titleLarge,
                     ),
                     const SizedBox(height: 14),
                     FilledButton.icon(
@@ -366,10 +339,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                           _greetingBadgeText(),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            letterSpacing: 0.3,
+                                          style: textTheme.labelSmall?.copyWith(
                                             color: AppColors.textPrimary,
                                           ),
                                         ),
@@ -400,66 +370,51 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 const SizedBox(height: 4),
                                 Text(
                                   _formatWeekdaySubtitle(),
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    letterSpacing: 0.4,
-                                    fontFeatures: [FontFeature.tabularFigures()],
-                                    color: AppColors.textSecondary,
+                                  style: textTheme.bodyMedium?.copyWith(
+                                    fontFeatures: const [FontFeature.tabularFigures()],
                                   ),
                                 ),
                               ],
                             ),
                           ),
                           const SizedBox(width: 12),
-                          // Floating animated mini-backpack in header (wrapped in RepaintBoundary)
-                          RepaintBoundary(
-                            child: Semantics(
-                              button: heroList != null,
-                              label: heroList != null
-                                  ? '打开当前清单 ${heroList.name}'
-                                  : '背包状态',
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: heroList == null
-                                    ? null
-                                    : () {
-                                        HapticService.lightImpact();
-                                        context.push('/pack/${heroList.id}');
-                                      },
-                                child: AnimatedBuilder(
-                                  animation: _floatController,
-                                  builder: (context, child) {
-                                    final dy = reducedMotion
-                                        ? 0.0
-                                        : sin(_floatController.value * pi) * 4.0;
-                                    return Transform.translate(
-                                      offset: Offset(0, -dy),
-                                      child: child,
-                                    );
-                                  },
+                          // Static quick-create checklist button (replaces redundant floating MiniBackpack)
+                          Semantics(
+                            button: true,
+                            label: '新建清单',
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () {
+                                HapticService.lightImpact();
+                                context.push('/editor');
+                              },
+                              child: SizedBox(
+                                width: 48,
+                                height: 48,
+                                child: Center(
                                   child: Container(
-                                    width: 52,
-                                    height: 52,
+                                    width: 44,
+                                    height: 44,
                                     decoration: BoxDecoration(
                                       color: AppColors.glassSurface,
-                                      borderRadius: BorderRadius.circular(18),
+                                      borderRadius: BorderRadius.circular(16),
                                       border: Border.all(
-                                        color: AppColors.glassBorder,
-                                        width: 1.0,
+                                        color: AppColors.border,
+                                        width: 0.5,
                                       ),
                                       boxShadow: const [
                                         BoxShadow(
-                                          color: AppColors.shadowMedium,
-                                          blurRadius: 18,
-                                          offset: Offset(0, 6),
+                                          color: AppColors.shadowSoft,
+                                          blurRadius: 14,
+                                          offset: Offset(0, 4),
                                         ),
                                       ],
                                     ),
                                     alignment: Alignment.center,
-                                    child: MiniBackpack(
-                                      progress: heroList?.progress ?? 0.0,
-                                      size: 32,
+                                    child: const Icon(
+                                      Icons.add_rounded,
+                                      size: 24,
+                                      color: AppColors.textPrimary,
                                     ),
                                   ),
                                 ),
@@ -480,7 +435,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                   ),
 
-                // 3. Subtitle "我的清单"
+                // 3. Subtitle "其他清单" / "我的清单" (badge matches actually rendered list count)
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
@@ -489,15 +444,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       children: [
                         Row(
                           children: [
-                            const Text(
-                              '我的清单',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.3,
-                                height: 1.35,
-                                color: AppColors.textPrimary,
-                              ),
+                            Text(
+                              (heroList != null && !heroList.isPreset && otherLists.isNotEmpty)
+                                  ? '其他清单'
+                                  : '我的清单',
+                              style: textTheme.titleLarge,
                             ),
                             const SizedBox(width: 8),
                             Container(
@@ -510,12 +461,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               child: Text(
-                                '${customLists.length}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                  color: AppColors.textSecondary,
+                                '${otherLists.length}',
+                                style: textTheme.labelSmall?.copyWith(
+                                  fontFeatures: const [FontFeature.tabularFigures()],
                                 ),
                               ),
                             ),
@@ -523,25 +471,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         ),
                         if (customLists.isNotEmpty) ...[
                           const SizedBox(width: 8),
-                          const Flexible(
+                          Flexible(
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  Icons.touch_app_outlined,
+                                const Icon(
+                                  Icons.touch_app_rounded,
                                   size: 14,
                                   color: AppColors.textSecondary,
                                 ),
-                                SizedBox(width: 3),
+                                const SizedBox(width: 3),
                                 Flexible(
                                   child: Text(
                                     '点 ⋯ 或长按管理',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                      color: AppColors.textSecondary,
+                                    style: textTheme.labelSmall?.copyWith(
+                                      fontWeight: FontWeight.w400,
                                     ),
                                   ),
                                 ),
@@ -556,60 +502,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
                 // 4. Checklists List
                 if (otherLists.isEmpty)
-                  SliverToBoxAdapter(
+                  const SliverToBoxAdapter(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
-                        decoration: BoxDecoration(
-                          color: AppColors.card,
-                          borderRadius: BorderRadius.circular(24),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: AppColors.shadowLight,
-                              blurRadius: 20,
-                              offset: Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: Column(
-                          children: [
-                            Container(
-                              width: 64,
-                              height: 64,
-                              decoration: const BoxDecoration(
-                                color: AppColors.primaryLight,
-                                shape: BoxShape.circle,
-                              ),
-                              alignment: Alignment.center,
-                              child: const BrandBackpackIcon(
-                                size: 34,
-                                strokeWidth: 2.4,
-                                strokeColor: AppColors.primary,
-                                checkColor: AppColors.done,
-                                showCheck: true,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            const Text(
-                              '还没有自建清单',
-                              style: TextStyle(
-                                color: AppColors.textPrimary,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              '创建通勤、健身或差旅清单，出门不再慌张',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
+                      padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: EmptyStateCard(
+                        title: '还没有自建清单',
+                        subtitle: '创建通勤、健身或差旅清单，出门不再慌张',
+                        showCheck: true,
                       ),
                     ),
                   )
@@ -631,10 +530,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ),
                   ),
 
-                // 5. Dashed "＋ 新建清单" button
+                // 5. Dashed "＋ 新建清单" button (extra bottom padding for floating nav bar)
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
                     child: _buildNewChecklistButton(reducedMotion),
                   ),
                 ),
@@ -646,20 +545,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       ),
         ],
       ),
+      ),
     );
   }
 
   Widget _buildHeroCard(ChecklistSummaryModel hero, DateTime now, bool reducedMotion) {
+    final textTheme = Theme.of(context).textTheme;
     final items = hero.itemNames.isNotEmpty
         ? hero.itemNames
         : const ['身份证', '手机', '钥匙', '钱包'];
     final percent = (hero.progress.clamp(0.0, 1.0) * 100).round();
     final reminderDelay = hero.nextReminderDelay(now);
+    final bool isReminderStatus =
+        !hero.hasUnfinishedActiveSession &&
+            reminderDelay != null &&
+            reminderDelay <= const Duration(hours: 24);
     final String statusLabel;
     if (hero.hasUnfinishedActiveSession) {
       statusLabel = '进行中 · 已装 $percent%';
-    } else if (reminderDelay != null && reminderDelay <= const Duration(hours: 24)) {
-      statusLabel = '⏰ ${hero.reminderTime} 提醒';
+    } else if (isReminderStatus) {
+      statusLabel = '${hero.reminderTime} 提醒';
     } else if (hero.lastUsedAt != null && !hero.isPreset) {
       statusLabel = '上次使用';
     } else {
@@ -674,282 +579,258 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       reducedMotion: reducedMotion,
       onTap: () => context.push('/pack/${hero.id}'),
       onLongPress: hero.isPreset ? null : () => _showCardMenu(hero),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(28),
-          boxShadow: const [
-            BoxShadow(
-              color: AppColors.shadowMedium,
-              blurRadius: 24,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(22),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AnimatedBuilder(
-                    animation: _floatController,
-                    builder: (context, child) {
-                      final offset = reducedMotion
-                          ? 0.0
-                          : sin(_floatController.value * pi * 2) * 2.5;
-                      return Transform.translate(
-                        offset: Offset(0, offset),
-                        child: child,
-                      );
-                    },
-                    child: Container(
-                      width: 58,
-                      height: 58,
-                      decoration: BoxDecoration(
-                        color: AppColors.pastelLavender,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      alignment: Alignment.center,
-                      child: ChecklistAvatar(
-                        emoji: hero.emoji,
-                        size: 30,
-                        strokeWidth: 2.2,
-                        strokeColor: AppColors.primary,
-                      ),
-                    ),
+      child: AppCard(
+        variant: AppCardVariant.primary,
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: hero.hasUnfinishedActiveSession
+                        ? AppColors.orangeLight
+                        : AppColors.secondaryBg,
+                    borderRadius: BorderRadius.circular(18),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 180),
-                              child: Text(
-                                hero.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: AppColors.textPrimary,
-                                  fontSize: 19,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0.4,
-                                  height: 1.28,
+                  alignment: Alignment.center,
+                  child: ChecklistAvatar(
+                    emoji: hero.emoji,
+                    size: 28,
+                    strokeWidth: 2.0,
+                    strokeColor: AppColors.primary,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 180),
+                            child: Text(
+                              hero.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.headlineMedium,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: hero.hasUnfinishedActiveSession
+                                  ? AppColors.orangeLight
+                                  : AppColors.primaryLight,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isReminderStatus) ...[
+                                  const Icon(
+                                    Icons.alarm_rounded,
+                                    size: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  const SizedBox(width: 3),
+                                ],
+                                Text(
+                                  statusLabel,
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: hero.hasUnfinishedActiveSession
+                                        ? AppColors.orange
+                                        : AppColors.textSecondary,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
                                 ),
+                              ],
+                            ),
+                          ),
+                          if (hero.highRiskCount > 0)
+                            Container(
+                              key: const ValueKey('hero_high_risk_badge'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.dangerLight,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.bolt_rounded,
+                                    size: 12,
+                                    color: AppColors.danger,
+                                  ),
+                                  Text(
+                                    '${hero.highRiskCount} 高危',
+                                    style: textTheme.labelSmall?.copyWith(
+                                      color: AppColors.danger,
+                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          ...items.take(4).map((name) {
+                            return ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 112),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.background,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.labelSmall?.copyWith(
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }),
+                          if (items.length > 4)
                             Container(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 8,
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: hero.hasUnfinishedActiveSession
-                                    ? AppColors.pastelAmber
-                                    : AppColors.primaryLight,
-                                borderRadius: BorderRadius.circular(12),
+                                color: AppColors.primaryLight,
+                                borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                statusLabel,
-                                style: TextStyle(
-                                  color: hero.hasUnfinishedActiveSession
-                                      ? AppColors.orange
-                                      : AppColors.textSecondary,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
+                                '+${items.length - 4}',
+                                style: textTheme.labelSmall?.copyWith(
                                   fontFeatures: const [FontFeature.tabularFigures()],
                                 ),
                               ),
                             ),
-                            if (hero.highRiskCount > 0)
-                              Container(
-                                key: const ValueKey('hero_high_risk_badge'),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.dangerLight,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.bolt_rounded,
-                                      size: 12,
-                                      color: AppColors.danger,
-                                    ),
-                                    Text(
-                                      '${hero.highRiskCount} 高危',
-                                      style: const TextStyle(
-                                        color: AppColors.danger,
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w600,
-                                        fontFeatures: [FontFeature.tabularFigures()],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          children: [
-                            ...items.take(4).map((name) {
-                              return ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 112),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 3.5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.background,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }),
-                            if (items.length > 4)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3.5,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.primaryLight,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Text(
-                                  '+${items.length - 4}',
-                                  style: const TextStyle(
-                                    color: AppColors.textSecondary,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    fontFeatures: [FontFeature.tabularFigures()],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ),
-                  if (!hero.isPreset) ...[
-                    const SizedBox(width: 4),
-                    Semantics(
-                      button: true,
-                      label: '管理清单 ${hero.name}',
-                      child: GestureDetector(
-                        key: ValueKey('checklist_more_${hero.id}'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => _showCardMenu(hero),
-                        child: SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: Center(
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              decoration: const BoxDecoration(
-                                color: AppColors.background,
-                                shape: BoxShape.circle,
-                              ),
-                              alignment: Alignment.center,
-                              child: const Icon(
-                                Icons.more_horiz_rounded,
-                                color: AppColors.textSecondary,
-                                size: 18,
-                              ),
+                ),
+                if (!hero.isPreset) ...[
+                  const SizedBox(width: 4),
+                  Semantics(
+                    button: true,
+                    label: '管理清单 ${hero.name}',
+                    child: GestureDetector(
+                      key: ValueKey('checklist_more_${hero.id}'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => _showCardMenu(hero),
+                      child: SizedBox(
+                        width: 44,
+                        height: 48,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: const BoxDecoration(
+                              color: AppColors.background,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.more_horiz_rounded,
+                              color: AppColors.textSecondary,
+                              size: 18,
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ],
+                  ),
                 ],
-              ),
-              if (hero.hasUnfinishedActiveSession && hero.progress > 0) ...[
-                const SizedBox(height: 14),
-                ClipRRect(
-                  key: const ValueKey('hero_progress_bar'),
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: hero.progress.clamp(0.0, 1.0),
-                    minHeight: 5,
-                    backgroundColor: AppColors.secondaryBg,
-                    valueColor: const AlwaysStoppedAnimation<Color>(
-                      AppColors.primary,
-                    ),
+              ],
+            ),
+            if (hero.hasUnfinishedActiveSession && hero.progress > 0) ...[
+              const SizedBox(height: 14),
+              ClipRRect(
+                key: const ValueKey('hero_progress_bar'),
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: hero.progress.clamp(0.0, 1.0),
+                  minHeight: 5,
+                  backgroundColor: AppColors.secondaryBg,
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    AppColors.primary,
                   ),
                 ),
-                const SizedBox(height: 14),
-              ] else
-                const SizedBox(height: 18),
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: const StadiumBorder(),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
+              ),
+              const SizedBox(height: 14),
+            ] else
+              const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.onDark,
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
                   ),
-                  onPressed: () {
-                    HapticService.lightImpact();
-                    context.push('/pack/${hero.id}');
-                  },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Flexible(
-                        child: Text(
-                          ctaText,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 15,
-                            letterSpacing: 0.4,
-                            fontFeatures: [FontFeature.tabularFigures()],
-                          ),
+                ),
+                onPressed: () {
+                  HapticService.lightImpact();
+                  context.push('/pack/${hero.id}');
+                },
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        ctaText,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: AppColors.onDark,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      const Icon(Icons.arrow_forward_rounded, size: 17),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.arrow_forward_rounded, size: 17),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -960,13 +841,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     bool reducedMotion, {
     int index = 0,
   }) {
-    final reminderText = item.reminderEnabled && item.reminderTime != null
-        ? ' · ⏰ ${item.reminderTime}'
-        : '';
+    final textTheme = Theme.of(context).textTheme;
+    final hasReminder = item.reminderEnabled && item.reminderTime != null;
     final percent = (item.progress.clamp(0.0, 1.0) * 100).round();
     final isCompleted = item.progress >= 1.0;
-    final pastelPillColor =
-        AppColors.pastelPills[index % AppColors.pastelPills.length];
+    final isInProgress = percent > 0 && !isCompleted;
+
+    // Restrained warm stone for normal lists; reserve color for completed / in-progress / high-risk
+    final Color iconCircleColor;
+    if (isCompleted) {
+      iconCircleColor = AppColors.doneLight;
+    } else if (isInProgress) {
+      iconCircleColor = AppColors.orangeLight;
+    } else {
+      iconCircleColor = AppColors.secondaryBg;
+    }
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
@@ -974,29 +863,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         reducedMotion: reducedMotion,
         onTap: () => context.push('/pack/${item.id}'),
         onLongPress: item.isPreset ? null : () => _showCardMenu(item),
-        child: Container(
+        child: AppCard(
+          variant: AppCardVariant.secondary,
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: const [
-              BoxShadow(
-                color: AppColors.shadowSoft,
-                blurRadius: 20,
-                offset: Offset(0, 6),
-              ),
-            ],
-          ),
           child: Column(
             children: [
               Row(
                 children: [
-                  // Pastel circular pill icon container (Santorini Trip Plan style)
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 46,
+                    height: 46,
                     decoration: BoxDecoration(
-                      color: isCompleted ? AppColors.doneLight : pastelPillColor,
+                      color: iconCircleColor,
                       shape: BoxShape.circle,
                     ),
                     alignment: Alignment.center,
@@ -1016,29 +894,44 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           item.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.3,
-                            height: 1.35,
-                            color: AppColors.textPrimary,
-                          ),
+                          style: textTheme.titleMedium,
                         ),
                         const SizedBox(height: 4),
                         Row(
                           children: [
                             Flexible(
-                              child: Text(
-                                '共 ${item.totalCount} 件$reminderText',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  letterSpacing: 0.2,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                  color: AppColors.textSecondary,
-                                ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '共 ${item.totalCount} 件',
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      fontFeatures: const [FontFeature.tabularFigures()],
+                                    ),
+                                  ),
+                                  if (hasReminder) ...[
+                                    Text(
+                                      ' · ',
+                                      style: textTheme.bodyMedium,
+                                    ),
+                                    const Icon(
+                                      Icons.alarm_rounded,
+                                      size: 13,
+                                      color: AppColors.textSecondary,
+                                    ),
+                                    const SizedBox(width: 2),
+                                    Flexible(
+                                      child: Text(
+                                        item.reminderTime!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.bodyMedium?.copyWith(
+                                          fontFeatures: const [FontFeature.tabularFigures()],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                             if (percent > 0) ...[
@@ -1051,14 +944,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 decoration: BoxDecoration(
                                   color: isCompleted
                                       ? AppColors.doneLight
-                                      : AppColors.pastelAmber,
+                                      : AppColors.orangeLight,
                                   borderRadius: BorderRadius.circular(10),
                                 ),
                                 child: Text(
                                   isCompleted ? '已带齐' : '已装 $percent%',
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w600,
+                                  style: textTheme.labelSmall?.copyWith(
                                     fontFeatures: const [FontFeature.tabularFigures()],
                                     color: isCompleted
                                         ? AppColors.done
@@ -1072,11 +963,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ],
                     ),
                   ),
-                  // High risk badge if any
                   if (item.highRiskCount > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
+                        horizontal: 8,
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
@@ -1093,29 +983,36 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           ),
                           Text(
                             '${item.highRiskCount} 高危',
-                            style: const TextStyle(
+                            style: textTheme.labelSmall?.copyWith(
                               color: AppColors.danger,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              fontFeatures: [FontFeature.tabularFigures()],
+                              fontFeatures: const [FontFeature.tabularFigures()],
                             ),
                           ),
                         ],
                       ),
                     ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 4),
+                  // Unified 34dp visual circle anchored to right edge (with 48dp hit target for actions)
                   if (item.isPreset)
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: const BoxDecoration(
-                        color: AppColors.background,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.chevron_right_rounded,
-                        color: AppColors.textSecondary,
-                        size: 18,
+                    SizedBox(
+                      width: 44,
+                      height: 48,
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          width: 34,
+                          height: 34,
+                          decoration: const BoxDecoration(
+                            color: AppColors.background,
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: const Icon(
+                            Icons.chevron_right_rounded,
+                            color: AppColors.textSecondary,
+                            size: 18,
+                          ),
+                        ),
                       ),
                     )
                   else
@@ -1127,9 +1024,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         behavior: HitTestBehavior.opaque,
                         onTap: () => _showCardMenu(item),
                         child: SizedBox(
-                          width: 48,
+                          width: 44,
                           height: 48,
-                          child: Center(
+                          child: Align(
+                            alignment: Alignment.centerRight,
                             child: Container(
                               width: 34,
                               height: 34,
@@ -1283,7 +1181,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.edit_outlined),
+                  leading: const Icon(Icons.edit_rounded),
                   title: const Text('编辑'),
                   onTap: () {
                     Navigator.pop(sheetContext);
@@ -1291,7 +1189,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.copy_outlined),
+                  leading: const Icon(Icons.content_copy_rounded),
                   title: const Text('复制'),
                   onTap: () async {
                     Navigator.pop(sheetContext);
@@ -1307,7 +1205,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.delete_outline, color: AppColors.danger),
+                  leading: const Icon(Icons.delete_rounded, color: AppColors.danger),
                   title: const Text(
                     '删除',
                     style: TextStyle(color: AppColors.danger, fontWeight: FontWeight.w500),
