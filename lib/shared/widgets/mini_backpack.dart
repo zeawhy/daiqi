@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../app/providers.dart';
 import '../../features/pack/backpack_painter.dart';
 
-class MiniBackpack extends StatelessWidget {
+class MiniBackpack extends ConsumerWidget {
   final double progress;
   final double size;
 
@@ -12,10 +14,14 @@ class MiniBackpack extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final reducedMotion = ref.watch(reducedMotionProvider) ||
+        MediaQuery.disableAnimationsOf(context);
+    final clamped = progress.clamp(0.0, 1.0);
+
     return TweenAnimationBuilder<double>(
-      tween: Tween<double>(begin: 0.0, end: progress.clamp(0.0, 1.0)),
-      duration: const Duration(milliseconds: 420),
+      tween: Tween<double>(begin: reducedMotion ? clamped : 0.0, end: clamped),
+      duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 420),
       curve: Curves.easeOutCubic,
       builder: (context, animatedProgress, _) {
         final isDone = animatedProgress >= 1.0;
@@ -31,7 +37,7 @@ class MiniBackpack extends StatelessWidget {
               zipperProgress: 1.0,
               smileOpacity: isDone ? 1.0 : 0.0,
               showGlow: false,
-              wavePhase: 0.8,
+              wavePhase: reducedMotion ? 0.0 : 0.8,
             ),
           ),
         );

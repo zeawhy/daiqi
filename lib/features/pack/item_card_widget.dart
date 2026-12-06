@@ -16,10 +16,13 @@ class ItemCardWidget extends StatelessWidget {
     this.isDragged = false,
   });
 
+  static const double minCardHeight = 96.0;
+
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     if (isPlaceholder) {
-      // Placeholder box at original position during drag
       return CustomPaint(
         painter: DashedBorderPainter(
           color: AppColors.borderStrong,
@@ -29,7 +32,7 @@ class ItemCardWidget extends StatelessWidget {
           dashGap: 4.0,
         ),
         child: Container(
-          height: 86,
+          constraints: const BoxConstraints(minHeight: minCardHeight),
           decoration: BoxDecoration(
             color: AppColors.primaryLight.withValues(alpha: 0.45),
             borderRadius: BorderRadius.circular(20),
@@ -45,11 +48,10 @@ class ItemCardWidget extends StatelessWidget {
     }
 
     if (isDragged) {
-      // Warm editorial floating card during drag
       return Material(
         color: Colors.transparent,
         child: Container(
-          height: 86,
+          constraints: const BoxConstraints(minHeight: minCardHeight),
           decoration: BoxDecoration(
             color: AppColors.card,
             borderRadius: BorderRadius.circular(20),
@@ -68,6 +70,7 @@ class ItemCardWidget extends StatelessWidget {
             ],
           ),
           child: _buildCardContent(
+            textTheme: textTheme,
             isPacked: false,
             isSkipped: false,
             isHighRisk: item.isHighRisk,
@@ -77,24 +80,24 @@ class ItemCardWidget extends StatelessWidget {
       );
     }
 
-    // Packed slot representation with subtle completion badge
     if (item.isPacked) {
       return CustomPaint(
         painter: DashedBorderPainter(
-          color: AppColors.done.withValues(alpha: 0.4),
+          color: AppColors.done.withValues(alpha: 0.45),
           strokeWidth: 1.2,
           radius: 20.0,
         ),
         child: Container(
-          height: 86,
+          constraints: const BoxConstraints(minHeight: minCardHeight),
           decoration: BoxDecoration(
-            color: AppColors.doneLight.withValues(alpha: 0.65),
+            color: AppColors.doneLight.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Stack(
             children: [
               Center(
                 child: _buildCardContent(
+                  textTheme: textTheme,
                   isPacked: true,
                   isSkipped: false,
                   isHighRisk: false,
@@ -104,16 +107,15 @@ class ItemCardWidget extends StatelessWidget {
                 top: 6,
                 right: 6,
                 child: Container(
-                  width: 18,
-                  height: 18,
-                  decoration: const BoxDecoration(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: BoxDecoration(
                     color: AppColors.done,
-                    shape: BoxShape.circle,
+                    borderRadius: BorderRadius.circular(10),
                   ),
                   alignment: Alignment.center,
                   child: const Icon(
                     Icons.check_rounded,
-                    color: Colors.white,
+                    color: AppColors.onDark,
                     size: 12,
                   ),
                 ),
@@ -132,7 +134,7 @@ class ItemCardWidget extends StatelessWidget {
           radius: 20.0,
         ),
         child: Container(
-          height: 86,
+          constraints: const BoxConstraints(minHeight: minCardHeight),
           decoration: BoxDecoration(
             color: AppColors.cardPacked,
             borderRadius: BorderRadius.circular(20),
@@ -141,27 +143,28 @@ class ItemCardWidget extends StatelessWidget {
             children: [
               Center(
                 child: _buildCardContent(
+                  textTheme: textTheme,
                   isPacked: false,
                   isSkipped: true,
                   isHighRisk: false,
                 ),
               ),
               Positioned(
-                top: 4,
-                right: 4,
+                top: 6,
+                right: 6,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
                     color: AppColors.secondaryBg,
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: AppColors.border, width: 0.5),
                   ),
-                  child: const Text(
+                  child: Text(
                     '不带',
-                    style: TextStyle(
+                    style: textTheme.labelSmall?.copyWith(
                       color: AppColors.textSecondary,
-                      fontSize: 10,
-                      height: 1.1,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                      height: 1.15,
                     ),
                   ),
                 ),
@@ -172,28 +175,27 @@ class ItemCardWidget extends StatelessWidget {
       );
     }
 
-    // Normal unpacked editorial card with soft diffused shadow
     final isHighRisk = item.isHighRisk;
     final borderColor = isHighRisk
         ? AppColors.danger.withValues(alpha: 0.65)
         : AppColors.border;
 
     return Container(
-      height: 86,
+      constraints: const BoxConstraints(minHeight: minCardHeight),
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: borderColor,
-          width: isHighRisk ? 1.4 : 0.8,
+          width: isHighRisk ? 1.2 : 0.5,
         ),
         boxShadow: [
           BoxShadow(
             color: isHighRisk
                 ? AppColors.danger.withValues(alpha: 0.08)
                 : AppColors.shadowSoft,
-            offset: const Offset(0, 6),
-            blurRadius: 18,
+            offset: const Offset(0, 4),
+            blurRadius: 14,
           ),
         ],
       ),
@@ -201,6 +203,7 @@ class ItemCardWidget extends StatelessWidget {
         children: [
           Center(
             child: _buildCardContent(
+              textTheme: textTheme,
               isPacked: false,
               isSkipped: false,
               isHighRisk: isHighRisk,
@@ -208,22 +211,21 @@ class ItemCardWidget extends StatelessWidget {
           ),
           if (isHighRisk)
             Positioned(
-              top: 4,
-              right: 4,
+              top: 6,
+              right: 6,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
                   color: AppColors.danger,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 alignment: Alignment.center,
-                child: const Text(
+                child: Text(
                   '必带',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    height: 1.1,
-                    fontWeight: FontWeight.w700,
+                  style: textTheme.labelSmall?.copyWith(
+                    color: AppColors.onDark,
+                    fontSize: 11,
+                    height: 1.15,
                   ),
                 ),
               ),
@@ -234,6 +236,7 @@ class ItemCardWidget extends StatelessWidget {
   }
 
   Widget _buildCardContent({
+    required TextTheme textTheme,
     required bool isPacked,
     required bool isSkipped,
     required bool isHighRisk,
@@ -247,19 +250,18 @@ class ItemCardWidget extends StatelessWidget {
     } else if (isPacked) {
       pillColor = AppColors.doneLight;
     } else {
-      final pastel =
-          AppColors.pastelPills[item.sortOrder.abs() % AppColors.pastelPills.length];
-      pillColor = Color.lerp(AppColors.background, pastel, 0.55)!;
+      // Muted warm stone so High-Risk Red and Packed Green stand out immediately
+      pillColor = AppColors.secondaryBg;
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      padding: const EdgeInsets.fromLTRB(6, 14, 6, 8),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
           Opacity(
-            opacity: isPacked ? 0.45 : (isSkipped ? 0.55 : 1.0),
+            opacity: isPacked ? 0.50 : (isSkipped ? 0.50 : 1.0),
             child: Container(
               width: 36,
               height: 36,
@@ -270,21 +272,21 @@ class ItemCardWidget extends StatelessWidget {
               alignment: Alignment.center,
               child: ChecklistAvatar(
                 emoji: item.emoji,
-                size: 22,
+                size: 21,
                 strokeWidth: 1.8,
                 strokeColor: isPacked ? AppColors.done : AppColors.primary,
               ),
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             item.name,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.15,
+            style: textTheme.bodyMedium?.copyWith(
+              fontSize: 13,
+              height: 1.2,
               fontWeight: isPacked ? FontWeight.w500 : FontWeight.w600,
               decoration: isSkipped ? TextDecoration.lineThrough : null,
               color: isPacked

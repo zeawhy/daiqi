@@ -15,17 +15,17 @@ class MainScaffold extends ConsumerWidget {
 
   static const List<_NavTabConfig> _tabs = [
     _NavTabConfig(
-      icon: Icons.inventory_2_outlined,
-      selectedIcon: Icons.inventory_2_rounded,
+      icon: Icons.checklist_rounded,
+      selectedIcon: Icons.checklist_rounded,
       label: '清单',
     ),
     _NavTabConfig(
-      icon: Icons.history_toggle_off_rounded,
-      selectedIcon: Icons.manage_history_rounded,
+      icon: Icons.history_rounded,
+      selectedIcon: Icons.history_rounded,
       label: '遗忘记录',
     ),
     _NavTabConfig(
-      icon: Icons.tune_rounded,
+      icon: Icons.settings_rounded,
       selectedIcon: Icons.settings_rounded,
       label: '设置',
     ),
@@ -34,21 +34,21 @@ class MainScaffold extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentIndex = navigationShell.currentIndex;
-    final reducedMotion =
-        ref.watch(reducedMotionProvider) || MediaQuery.disableAnimationsOf(context);
+    final reducedMotion = ref.watch(reducedMotionProvider) ||
+        MediaQuery.disableAnimationsOf(context);
 
     return Scaffold(
-      extendBody: false,
+      extendBody: true,
       body: navigationShell,
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
           child: Container(
-            height: 64,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            height: 62,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             decoration: BoxDecoration(
-              color: AppColors.card,
+              color: AppColors.glassSurface,
               borderRadius: BorderRadius.circular(28),
               border: Border.all(color: AppColors.border, width: 0.5),
               boxShadow: const [
@@ -65,12 +65,10 @@ class MainScaffold extends ConsumerWidget {
               ],
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: List.generate(_tabs.length, (index) {
                 final tab = _tabs[index];
                 final isSelected = index == currentIndex;
                 return Expanded(
-                  flex: isSelected ? 4 : 3,
                   child: _AnimatedNavTab(
                     config: tab,
                     isSelected: isSelected,
@@ -120,6 +118,8 @@ class _AnimatedNavTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
     return Semantics(
       button: true,
       selected: isSelected,
@@ -130,10 +130,12 @@ class _AnimatedNavTab extends StatelessWidget {
         child: SizedBox(
           height: double.infinity,
           child: AnimatedContainer(
-            duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 280),
-            curve: reducedMotion ? Curves.linear : Curves.easeOutBack,
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            duration: reducedMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            margin: const EdgeInsets.symmetric(horizontal: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
             decoration: BoxDecoration(
               color: isSelected ? AppColors.primary : Colors.transparent,
               borderRadius: BorderRadius.circular(22),
@@ -141,67 +143,26 @@ class _AnimatedNavTab extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                TweenAnimationBuilder<double>(
-                  key: ValueKey<bool>(isSelected),
-                  tween: Tween<double>(
-                    begin: (!reducedMotion && isSelected) ? 0.75 : 1.0,
-                    end: 1.0,
-                  ),
-                  duration: reducedMotion ? Duration.zero : const Duration(milliseconds: 360),
-                  curve: reducedMotion ? Curves.linear : Curves.elasticOut,
-                  builder: (context, scale, child) {
-                    return Transform.scale(
-                      scale: reducedMotion ? 1.0 : scale,
-                      child: child,
-                    );
-                  },
-                  child: Icon(
-                    isSelected ? config.selectedIcon : config.icon,
-                    size: 21,
-                    color: isSelected ? Colors.white : AppColors.textSecondary,
-                  ),
+                Icon(
+                  isSelected ? config.selectedIcon : config.icon,
+                  size: 20,
+                  color: isSelected ? AppColors.onDark : AppColors.textSecondary,
                 ),
-                if (reducedMotion)
-                  if (isSelected)
-                    Flexible(
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: Text(
-                          config.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    const SizedBox.shrink()
-                else
-                  Flexible(
-                    child: AnimatedSize(
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOutCubic,
-                      child: isSelected
-                          ? Padding(
-                              padding: const EdgeInsets.only(left: 6),
-                              child: Text(
-                                config.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            )
-                          : const SizedBox.shrink(),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    config.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.labelSmall?.copyWith(
+                      fontSize: 12,
+                      fontWeight: isSelected ? FontWeight.w600 : FontWeight.w500,
+                      color: isSelected
+                          ? AppColors.onDark
+                          : AppColors.textSecondary,
                     ),
                   ),
+                ),
               ],
             ),
           ),

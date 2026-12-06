@@ -8,6 +8,7 @@ import '../../app/theme.dart';
 import '../../shared/constants/emoji_presets.dart';
 import '../../shared/services/haptic_service.dart';
 import '../../shared/services/notification_service.dart';
+import '../../shared/widgets/app_card.dart';
 import '../../shared/widgets/brand_backpack_icon.dart';
 
 class ChecklistEditorScreen extends ConsumerStatefulWidget {
@@ -40,7 +41,7 @@ class _ChecklistEditorScreenState extends ConsumerState<ChecklistEditorScreen> {
   String? _appliedTemplateName;
 
   final List<String> _emojiPickerOptions = [
-    '🎒', '💼', '👜', '🧳', '🤚', '🏃', '✈️', '🏕️', '💻', '🏋️', '🚴', '🚗',
+    '🎒', '💼', '👜', '🧳', '☂️', '🏃', '✈️', '🏕️', '💻', '🏋️', '🚴', '🚗',
   ];
 
   @override
@@ -380,6 +381,8 @@ class _ChecklistEditorScreenState extends ConsumerState<ChecklistEditorScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final textTheme = Theme.of(context).textTheme;
+    final canSave = !_isSaving && _nameController.text.trim().isNotEmpty;
     final existingNames = _items.map((i) => i.name).toSet();
     final availableShortcuts = EmojiPresets.commonShortcuts
         .where((name) => !existingNames.contains(name))
@@ -400,17 +403,19 @@ class _ChecklistEditorScreenState extends ConsumerState<ChecklistEditorScreen> {
             child: FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: AppColors.primary,
+                disabledBackgroundColor: AppColors.disabledBg,
+                disabledForegroundColor: AppColors.disabledFg,
                 shape: const StadiumBorder(),
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               ),
-              onPressed: _isSaving ? null : _saveChecklist,
+              onPressed: canSave ? _saveChecklist : null,
               child: _isSaving
                   ? const SizedBox(
                       width: 16,
                       height: 16,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: AppColors.onDark,
                       ),
                     )
                   : const Text('保存'),
@@ -455,9 +460,8 @@ class _ChecklistEditorScreenState extends ConsumerState<ChecklistEditorScreen> {
                           child: ChecklistAvatar(
                             emoji: _selectedEmoji,
                             size: 26,
-                            strokeWidth: 2.2,
+                            strokeWidth: 2.0,
                             strokeColor: AppColors.primary,
-                            hardwareColor: AppColors.backpackHardware,
                           ),
                         ),
                         Positioned(
@@ -566,35 +570,15 @@ class _ChecklistEditorScreenState extends ConsumerState<ChecklistEditorScreen> {
             const SizedBox(height: 20),
 
             // 2. Add Item Input
-            const Text(
-              '添加物品',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.3,
-                height: 1.35,
-                color: AppColors.textPrimary,
-              ),
-            ),
+            Text('添加物品', style: textTheme.titleLarge),
             const SizedBox(height: 8),
             Row(
               children: [
                 Expanded(
                   child: TextField(
                     controller: _itemInputController,
-                    decoration: InputDecoration(
+                    decoration: const InputDecoration(
                       hintText: '输入物品名称，按回车添加',
-                      filled: true,
-                      fillColor: AppColors.card,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        borderSide: const BorderSide(color: AppColors.borderStrong, width: 0.9),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        borderSide: const BorderSide(color: AppColors.borderStrong, width: 0.9),
-                      ),
                     ),
                     onSubmitted: (val) => _addItem(val),
                   ),
@@ -608,7 +592,7 @@ class _ChecklistEditorScreenState extends ConsumerState<ChecklistEditorScreen> {
                         ? AppColors.primary
                         : AppColors.primaryLight,
                     foregroundColor: _itemInputController.text.trim().isNotEmpty
-                        ? Colors.white
+                        ? AppColors.onDark
                         : AppColors.textSecondary,
                     minimumSize: const Size(48, 48),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -618,398 +602,382 @@ class _ChecklistEditorScreenState extends ConsumerState<ChecklistEditorScreen> {
               ],
             ),
 
-            // 3. Common items shortcut tags
+            // 3. Common items shortcut tags (single-row horizontal scroll to keep items list above the fold)
             if (availableShortcuts.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              const Text(
-                '常用物品快捷标签',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: availableShortcuts.map((name) {
-                  final emoji = EmojiPresets.matchEmoji(name);
-                  return ActionChip(
-                    avatar: Text(emoji, style: const TextStyle(fontSize: 14)),
-                    label: Text(name),
-                    backgroundColor: AppColors.card,
-                    side: const BorderSide(color: AppColors.borderStrong, width: 0.8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                    onPressed: () => _addItem(name),
-                  );
-                }).toList(),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: availableShortcuts.map((name) {
+                    final emoji = EmojiPresets.matchEmoji(name);
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ActionChip(
+                        avatar: ChecklistAvatar(emoji: emoji, size: 15),
+                        label: Text(name),
+                        backgroundColor: AppColors.card,
+                        side: const BorderSide(color: AppColors.border, width: 0.8),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                        onPressed: () => _addItem(name),
+                      ),
+                    );
+                  }).toList(),
+                ),
               ),
             ],
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
-            // 4. Items List with drag reorder and delete
+            // 4. Items List with immediate drag handle reorder and delete (grouped in one AppCard)
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
                   '物品列表 (${_items.length})',
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.3,
-                    height: 1.35,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                    color: AppColors.textPrimary,
+                  style: textTheme.titleLarge?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                const Text(
-                  '长按拖动排序 · 左滑移除',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textSecondary),
+                Text(
+                  '拖动手柄排序 · 左滑移除',
+                  style: textTheme.bodyMedium,
                 ),
               ],
             ),
             const SizedBox(height: 8),
 
             if (_items.isEmpty)
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 24),
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: AppColors.shadowLight,
-                      blurRadius: 18,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
+              AppCard(
+                variant: AppCardVariant.secondary,
+                padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+                child: Center(
+                  child: Text(
+                    '清单还没有物品，在上方添加',
+                    style: textTheme.bodyMedium,
+                  ),
                 ),
-                alignment: Alignment.center,
-                child: const Text('清单还没有物品，在上方添加', style: TextStyle(color: AppColors.textSecondary)),
               )
             else
-              ReorderableListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _items.length,
-                // ignore: deprecated_member_use
-                onReorder: _reorderItems,
-                itemBuilder: (context, index) {
-                  final item = _items[index];
-                  return Dismissible(
-                    key: ValueKey('${item.name}_$index'),
-                    direction: DismissDirection.endToStart,
-                    background: Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      alignment: Alignment.centerRight,
-                      padding: const EdgeInsets.only(right: 18),
-                      decoration: BoxDecoration(
-                        color: AppColors.danger,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.delete_outline, color: Colors.white, size: 20),
-                          SizedBox(width: 4),
-                          Text(
-                            '移除',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
+              AppCard(
+                variant: AppCardVariant.primary,
+                clipBehavior: Clip.antiAlias,
+                child: ReorderableListView.builder(
+                  shrinkWrap: true,
+                  buildDefaultDragHandles: false,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _items.length,
+                  // ignore: deprecated_member_use
+                  onReorder: _reorderItems,
+                  itemBuilder: (context, index) {
+                    final item = _items[index];
+                    final isLast = index == _items.length - 1;
+                    return Column(
+                      key: ValueKey('${item.name}_$index'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Dismissible(
+                          key: ValueKey('dismiss_${item.name}_$index'),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 18),
+                            color: AppColors.danger,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.delete_rounded, color: AppColors.onDark, size: 20),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '移除',
+                                  style: textTheme.labelLarge?.copyWith(
+                                    color: AppColors.onDark,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-                    onDismissed: (_) => _removeItem(index),
-                    child: Card(
-                      key: ValueKey('card_${item.name}_$index'),
-                      margin: const EdgeInsets.only(bottom: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        side: const BorderSide(color: AppColors.border, width: 0.5),
-                      ),
-                      child: ListTile(
-                        leading: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: AppColors.pastelPills[index % AppColors.pastelPills.length],
-                            shape: BoxShape.circle,
-                          ),
-                          alignment: Alignment.center,
-                          child: ChecklistAvatar(
-                            emoji: item.emoji,
-                            size: 18,
-                            strokeWidth: 1.6,
-                            strokeColor: AppColors.primary,
-                          ),
-                        ),
-                        title: Text(
-                          item.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: '移除 ${item.name}',
-                              icon: const Icon(Icons.close_rounded, color: AppColors.textSecondary, size: 20),
-                              onPressed: () => _removeItem(index),
+                          onDismissed: (_) => _removeItem(index),
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.only(left: 16, right: 8),
+                            leading: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: const BoxDecoration(
+                                color: AppColors.secondaryBg,
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: ChecklistAvatar(
+                                emoji: item.emoji,
+                                size: 18,
+                                strokeWidth: 1.6,
+                                strokeColor: AppColors.primary,
+                              ),
                             ),
-                            const Icon(Icons.drag_handle_rounded, color: AppColors.textSecondary),
-                          ],
+                            title: Text(
+                              item.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleMedium,
+                            ),
+                            trailing: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: '移除 ${item.name}',
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    color: AppColors.textSecondary,
+                                    size: 19,
+                                  ),
+                                  onPressed: () => _removeItem(index),
+                                ),
+                                const SizedBox(width: 6),
+                                ReorderableDragStartListener(
+                                  index: index,
+                                  child: const SizedBox(
+                                    width: 40,
+                                    height: 44,
+                                    child: Center(
+                                      child: Icon(
+                                        Icons.drag_handle_rounded,
+                                        color: AppColors.textSecondary,
+                                        size: 22,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  );
-                },
+                        if (!isLast)
+                          const Divider(
+                            height: 1,
+                            indent: 66,
+                            endIndent: 16,
+                            color: AppColors.border,
+                          ),
+                      ],
+                    );
+                  },
+                ),
               ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
 
             // 5. Mnemonic (口诀) Switch & Field
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: const BorderSide(color: AppColors.border, width: 0.5),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          '口诀条',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.3,
-                            height: 1.35,
-                          ),
-                        ),
-                        Switch(
-                          value: _mnemonicEnabled,
-                          onChanged: (val) {
-                            HapticService.selection();
-                            setState(() {
-                              _mnemonicEnabled = val;
-                              if (val) _updateMnemonicIfAuto();
-                            });
-                          },
-                        ),
-                      ],
-                    ),
-                    if (_mnemonicEnabled) ...[
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _mnemonicController,
-                        maxLength: ChecklistEditorScreen.maxMnemonicLength,
+            AppCard(
+              variant: AppCardVariant.primary,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('口诀条', style: textTheme.titleLarge),
+                      Switch(
+                        value: _mnemonicEnabled,
                         onChanged: (val) {
-                          _isAutoMnemonic = false;
+                          HapticService.selection();
+                          setState(() {
+                            _mnemonicEnabled = val;
+                            if (val) _updateMnemonicIfAuto();
+                          });
                         },
-                        decoration: InputDecoration(
-                          hintText: '如：身手钥钱',
-                          filled: true,
-                          fillColor: AppColors.background,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: const BorderSide(color: AppColors.borderStrong, width: 0.9),
-                          ),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(18),
-                            borderSide: const BorderSide(color: AppColors.borderStrong, width: 0.9),
-                          ),
-                          helperText: '最多 8 个字，按顺序对应前 N 件物品',
-                          helperMaxLines: 2,
-                        ),
                       ),
-                      if (_mnemonicController.text.trim().isNotEmpty && _items.isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Wrap(
-                          key: const ValueKey('editor_mnemonic_preview'),
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: () {
-                            final chars = _mnemonicController.text.trim().characters.toList();
-                            final pairCount =
-                                chars.length < _items.length ? chars.length : _items.length;
-                            return List.generate(pairCount, (idx) {
-                              final pastelBg =
-                                  AppColors.pastelPills[idx % AppColors.pastelPills.length];
-                              return Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.background,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: AppColors.border, width: 0.6),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 22,
-                                      height: 22,
-                                      decoration: BoxDecoration(
-                                        color: pastelBg,
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        chars[idx],
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    ConstrainedBox(
-                                      constraints: const BoxConstraints(maxWidth: 84),
-                                      child: Text(
-                                        _items[idx].name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w500,
-                                          color: AppColors.textSecondary,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            });
-                          }(),
+                    ],
+                  ),
+                  if (_mnemonicEnabled) ...[
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: _mnemonicController,
+                      maxLength: ChecklistEditorScreen.maxMnemonicLength,
+                      onChanged: (val) {
+                        _isAutoMnemonic = false;
+                      },
+                      decoration: InputDecoration(
+                        hintText: '如：身手钥钱',
+                        counterText: '',
+                        suffixText:
+                            '${_mnemonicController.text.characters.length}/${ChecklistEditorScreen.maxMnemonicLength}',
+                        suffixStyle: textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: _mnemonicController.text.characters.length >=
+                                  ChecklistEditorScreen.maxMnemonicLength
+                              ? AppColors.orange
+                              : AppColors.textSecondary,
                         ),
-                      ],
+                        filled: true,
+                        fillColor: AppColors.background,
+                        helperText: '最多 8 个字，按顺序对应前 N 件物品',
+                        helperMaxLines: 2,
+                      ),
+                    ),
+                    if (_mnemonicController.text.trim().isNotEmpty && _items.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        key: const ValueKey('editor_mnemonic_preview'),
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: () {
+                          final chars = _mnemonicController.text.trim().characters.toList();
+                          final pairCount =
+                              chars.length < _items.length ? chars.length : _items.length;
+                          return List.generate(pairCount, (idx) {
+                            final pastelBg =
+                                AppColors.pastelPills[idx % AppColors.pastelPills.length];
+                            return Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.background,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: AppColors.border, width: 0.6),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 22,
+                                    height: 22,
+                                    decoration: BoxDecoration(
+                                      color: pastelBg,
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      chars[idx],
+                                      style: textTheme.labelSmall?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 84),
+                                    child: Text(
+                                      _items[idx].name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.labelSmall?.copyWith(
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          });
+                        }(),
+                      ),
                     ],
                   ],
-                ),
+                ],
               ),
             ),
 
             const SizedBox(height: 12),
 
             // 6. Reminder Switch & Settings
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24),
-                side: const BorderSide(color: AppColors.border, width: 0.5),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+            AppCard(
+              variant: AppCardVariant.primary,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('定时提醒', style: textTheme.titleLarge),
+                      Switch(
+                        value: _reminderEnabled,
+                        onChanged: (val) {
+                          HapticService.selection();
+                          setState(() {
+                            _reminderEnabled = val;
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                  if (_reminderEnabled) ...[
+                    const SizedBox(height: 10),
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('提醒时间', style: textTheme.bodyLarge),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryLight,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              _reminderTime.format(context),
+                              style: textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: const [FontFeature.tabularFigures()],
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textSecondary),
+                        ],
+                      ),
+                      onTap: () async {
+                        HapticService.selection();
+                        final picked = await showTimePicker(
+                          context: context,
+                          initialTime: _reminderTime,
+                        );
+                        if (picked != null) {
+                          setState(() {
+                            _reminderTime = picked;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 6),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          '定时提醒',
-                          style: TextStyle(
-                            fontSize: 16,
+                        Text('重复日', style: textTheme.bodyLarge),
+                        Text(
+                          _weekdaySummary(),
+                          style: textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
-                            letterSpacing: 0.3,
-                            height: 1.35,
+                            color: AppColors.primary,
                           ),
-                        ),
-                        Switch(
-                          value: _reminderEnabled,
-                          onChanged: (val) {
-                            HapticService.selection();
-                            setState(() {
-                              _reminderEnabled = val;
-                            });
-                          },
                         ),
                       ],
                     ),
-                    if (_reminderEnabled) ...[
-                      const SizedBox(height: 10),
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: const Text('提醒时间'),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.primaryLight,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Text(
-                                _reminderTime.format(context),
-                                style: const TextStyle(
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w700,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.chevron_right_rounded, size: 18, color: AppColors.textSecondary),
-                          ],
-                        ),
-                        onTap: () async {
-                          HapticService.selection();
-                          final picked = await showTimePicker(
-                            context: context,
-                            initialTime: _reminderTime,
-                          );
-                          if (picked != null) {
-                            setState(() {
-                              _reminderTime = picked;
-                            });
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text('重复日', style: TextStyle(fontSize: 14, color: AppColors.textSecondary)),
-                          Text(
-                            _weekdaySummary(),
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          _buildWeekdayChip(1, '一'),
-                          _buildWeekdayChip(2, '二'),
-                          _buildWeekdayChip(3, '三'),
-                          _buildWeekdayChip(4, '四'),
-                          _buildWeekdayChip(5, '五'),
-                          _buildWeekdayChip(6, '六'),
-                          _buildWeekdayChip(7, '日'),
-                        ],
-                      ),
-                    ],
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        _buildWeekdayChip(1, '一'),
+                        _buildWeekdayChip(2, '二'),
+                        _buildWeekdayChip(3, '三'),
+                        _buildWeekdayChip(4, '四'),
+                        _buildWeekdayChip(5, '五'),
+                        _buildWeekdayChip(6, '六'),
+                        _buildWeekdayChip(7, '日'),
+                      ],
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
 
@@ -1149,7 +1117,6 @@ class _ChecklistEditorScreenState extends ConsumerState<ChecklistEditorScreen> {
                             size: 24,
                             strokeWidth: 2.0,
                             strokeColor: AppColors.primary,
-                            hardwareColor: AppColors.backpackHardware,
                           ),
                         ),
                       ),

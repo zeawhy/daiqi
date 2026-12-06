@@ -17,23 +17,22 @@ class MnemonicBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chars = mnemonic.characters.toList();
-    // Display when character count is valid (up to items.length, e.g. 8-char cap for 10 items)
     if (chars.isEmpty || items.isEmpty || chars.length > items.length) {
       return const SizedBox.shrink();
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       decoration: BoxDecoration(
         color: AppColors.card,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: AppColors.border, width: 0.6),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border, width: 0.5),
         boxShadow: const [
           BoxShadow(
             color: AppColors.shadowSoft,
-            blurRadius: 20,
-            offset: Offset(0, 6),
+            blurRadius: 16,
+            offset: Offset(0, 4),
           ),
         ],
       ),
@@ -44,19 +43,18 @@ class MnemonicBar extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: List.generate(chars.length, (index) {
             final char = chars[index];
-            // Check if item at index is packed
             final item = items.firstWhere(
               (i) => i.sortOrder == index,
               orElse: () => items[index],
             );
-            final isPacked = item.isPacked;
 
             return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: _MnemonicCharWidget(
                 char: char,
                 index: index,
-                isPacked: isPacked,
+                isPacked: item.isPacked,
+                isSkipped: item.isSkipped,
                 reducedMotion: reducedMotion,
               ),
             );
@@ -71,12 +69,14 @@ class _MnemonicCharWidget extends StatefulWidget {
   final String char;
   final int index;
   final bool isPacked;
+  final bool isSkipped;
   final bool reducedMotion;
 
   const _MnemonicCharWidget({
     required this.char,
     required this.index,
     required this.isPacked,
+    required this.isSkipped,
     required this.reducedMotion,
   });
 
@@ -97,8 +97,8 @@ class _MnemonicCharWidgetState extends State<_MnemonicCharWidget>
       duration: const Duration(milliseconds: 420),
     );
     _scaleAnimation = TweenSequence<double>([
-      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 1.32), weight: 45),
-      TweenSequenceItem(tween: Tween<double>(begin: 1.32, end: 0.94), weight: 30),
+      TweenSequenceItem(tween: Tween<double>(begin: 1.0, end: 1.28), weight: 45),
+      TweenSequenceItem(tween: Tween<double>(begin: 1.28, end: 0.94), weight: 30),
       TweenSequenceItem(tween: Tween<double>(begin: 0.94, end: 1.0), weight: 25),
     ]).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOut));
   }
@@ -119,8 +119,22 @@ class _MnemonicCharWidgetState extends State<_MnemonicCharWidget>
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final pastelBg =
         AppColors.pastelPills[widget.index % AppColors.pastelPills.length];
+
+    final Color bgColor;
+    final Color fgColor;
+    if (widget.isPacked) {
+      bgColor = AppColors.done;
+      fgColor = AppColors.onDark;
+    } else if (widget.isSkipped) {
+      bgColor = AppColors.secondaryBg;
+      fgColor = AppColors.textSecondary;
+    } else {
+      bgColor = pastelBg;
+      fgColor = AppColors.textPrimary;
+    }
 
     return AnimatedBuilder(
       animation: _scaleAnimation,
@@ -128,19 +142,21 @@ class _MnemonicCharWidgetState extends State<_MnemonicCharWidget>
         return Transform.scale(
           scale: widget.reducedMotion ? 1.0 : _scaleAnimation.value,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 240),
+            duration: widget.reducedMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 240),
             curve: Curves.easeOutCubic,
-            width: 38,
-            height: 38,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
-              color: widget.isPacked ? AppColors.primary : pastelBg,
-              borderRadius: BorderRadius.circular(16),
+              color: bgColor,
+              borderRadius: BorderRadius.circular(14),
               boxShadow: widget.isPacked
                   ? [
                       BoxShadow(
-                        color: AppColors.textPrimary.withValues(alpha: 0.16),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
+                        color: AppColors.done.withValues(alpha: 0.22),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
                       ),
                     ]
                   : const [],
@@ -148,12 +164,11 @@ class _MnemonicCharWidgetState extends State<_MnemonicCharWidget>
             alignment: Alignment.center,
             child: Text(
               widget.char,
-              style: TextStyle(
-                fontSize: 17,
+              style: textTheme.titleLarge?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: widget.isPacked
-                    ? Colors.white
-                    : AppColors.textPrimary,
+                color: fgColor,
+                decoration: widget.isSkipped ? TextDecoration.lineThrough : null,
+                decorationColor: AppColors.textSecondary,
               ),
             ),
           ),

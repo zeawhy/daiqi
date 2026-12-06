@@ -247,40 +247,39 @@ class _RecordForgotSheetState extends ConsumerState<RecordForgotSheet> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Header
+                  // Header (tightened vertical spacing between title, subtitle & close button)
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        '这次忘了什么？',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.4,
-                          height: 1.28,
-                          color: AppColors.textPrimary,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '这次忘了什么？',
+                              style: Theme.of(context).textTheme.headlineMedium,
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              _buildSubtitle(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                            ),
+                          ],
                         ),
                       ),
                       IconButton(
                         tooltip: '关闭',
+                        visualDensity: VisualDensity.compact,
                         icon: const Icon(Icons.close_rounded, color: AppColors.textSecondary),
                         onPressed: () => Navigator.of(context).pop(),
                       ),
                     ],
                   ),
-                  // Subtitle
-                  Text(
-                    _buildSubtitle(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      fontFeatures: [FontFeature.tabularFigures()],
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
                   // Item Chips or empty prompt
                   if (_checklistItems.isNotEmpty || _customItems.isNotEmpty)
@@ -363,7 +362,7 @@ class _RecordForgotSheetState extends ConsumerState<RecordForgotSheet> {
                     ),
                   const SizedBox(height: 16),
 
-                  // "+ 清单外的" item input
+                  // Outside-checklist item input (no duplicate '+' in hintText)
                   Row(
                     children: [
                       Expanded(
@@ -371,8 +370,10 @@ class _RecordForgotSheetState extends ConsumerState<RecordForgotSheet> {
                           controller: _customController,
                           textInputAction: TextInputAction.done,
                           decoration: InputDecoration(
-                            hintText: '＋ 清单外的物品',
-                            hintStyle: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                            hintText: '输入清单外的物品',
+                            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontSize: 14,
+                                ),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                             filled: true,
                             fillColor: AppColors.background,

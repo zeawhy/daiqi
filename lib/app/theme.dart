@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AppColors {
   AppColors._();
@@ -88,8 +89,18 @@ class AppColors {
 class AppTheme {
   AppTheme._();
 
-  /// 首页「带齐了」大标题专属展示字体（阿里妈妈东方大楷子集，非思源宋体）
+  /// 品牌展示字体（阿里妈妈东方大楷子集，首页与引导页「带齐了」大标题共用）
   static const String homeDisplayFontFamily = 'DaiqiDisplay';
+
+  /// 全局标准浅底深色状态栏样式（透明底 + 深色图标，兼容边到边沉浸显示）
+  static const SystemUiOverlayStyle lightSystemUiOverlayStyle =
+      SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+    statusBarBrightness: Brightness.light,
+    systemNavigationBarColor: Colors.transparent,
+    systemNavigationBarIconBrightness: Brightness.dark,
+  );
 
   static ThemeData get lightTheme {
     return ThemeData(
@@ -130,52 +141,52 @@ class AppTheme {
           color: AppColors.textPrimary,
         ),
         headlineLarge: TextStyle(
-          fontSize: 21,
+          fontSize: 22,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.6,
+          letterSpacing: 0.4,
           height: 1.25,
           color: AppColors.textPrimary,
         ),
         headlineMedium: TextStyle(
-          fontSize: 19,
+          fontSize: 18,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.4,
-          height: 1.28,
+          letterSpacing: 0.3,
+          height: 1.30,
           color: AppColors.textPrimary,
         ),
         titleLarge: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.3,
+          letterSpacing: 0.2,
           height: 1.35,
           color: AppColors.textPrimary,
         ),
         titleMedium: TextStyle(
-          fontSize: 15.5,
+          fontSize: 15,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.3,
+          letterSpacing: 0.2,
           height: 1.35,
           color: AppColors.textPrimary,
         ),
         bodyLarge: TextStyle(
           fontSize: 15,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.3,
+          fontWeight: FontWeight.w400,
+          letterSpacing: 0.2,
           height: 1.45,
           color: AppColors.textPrimary,
         ),
         bodyMedium: TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w500,
-          letterSpacing: 0.3,
+          fontWeight: FontWeight.w400,
+          letterSpacing: 0.2,
           height: 1.40,
           color: AppColors.textSecondary,
         ),
         labelLarge: TextStyle(
-          fontSize: 15,
+          fontSize: 14,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.3,
-          height: 1.20,
+          letterSpacing: 0.2,
+          height: 1.25,
           color: AppColors.textPrimary,
         ),
         labelSmall: TextStyle(
@@ -201,11 +212,13 @@ class AppTheme {
         foregroundColor: AppColors.textPrimary,
         elevation: 0,
         centerTitle: false,
+        systemOverlayStyle: lightSystemUiOverlayStyle,
+        titleSpacing: 20,
         titleTextStyle: TextStyle(
           color: AppColors.textPrimary,
-          fontSize: 21,
+          fontSize: 22,
           fontWeight: FontWeight.w600,
-          letterSpacing: 0.6,
+          letterSpacing: 0.4,
           height: 1.25,
         ),
       ),

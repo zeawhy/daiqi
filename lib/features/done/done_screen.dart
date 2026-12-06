@@ -6,6 +6,8 @@ import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../shared/services/audio_service.dart';
 import '../../shared/services/haptic_service.dart';
+import '../../shared/widgets/app_card.dart';
+import '../../shared/widgets/floating_pill_button.dart';
 import '../forgot/record_forgot_sheet.dart';
 import '../pack/backpack_widget.dart';
 
@@ -136,6 +138,7 @@ class _DoneScreenState extends ConsumerState<DoneScreen>
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
     final reducedMotion =
         ref.watch(reducedMotionProvider) || MediaQuery.disableAnimationsOf(context);
 
@@ -166,52 +169,15 @@ class _DoneScreenState extends ConsumerState<DoneScreen>
                       ),
                       child: Column(
                         children: [
-                          // Top back button (white capsule with >=48dp accessible hit target)
+                          // Top back button (unified FloatingPillButton)
                           Align(
                             alignment: Alignment.centerLeft,
-                            child: Semantics(
-                              button: true,
+                            child: FloatingPillButton.back(
                               label: '返回',
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.opaque,
-                                onTap: () {
-                                  HapticService.selection();
-                                  _handleBackDeparture();
-                                },
-                                child: SizedBox(
-                                  height: compact ? 38 : 48,
-                                  child: Align(
-                                    alignment: Alignment.centerLeft,
-                                    child: Container(
-                                      height: compact ? 32 : 38,
-                                      constraints: const BoxConstraints(minWidth: 76),
-                                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.card,
-                                        borderRadius: BorderRadius.circular(20),
-                                        boxShadow: const [
-                                          BoxShadow(
-                                            color: AppColors.shadowSoft,
-                                            blurRadius: 12,
-                                            offset: Offset(0, 4),
-                                          ),
-                                        ],
-                                      ),
-                                      child: const Center(
-                                        widthFactor: 1.0,
-                                        child: Text(
-                                          '‹ 返回',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: AppColors.textPrimary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              onTap: () {
+                                HapticService.selection();
+                                _handleBackDeparture();
+                              },
                             ),
                           ),
                           Expanded(
@@ -219,186 +185,185 @@ class _DoneScreenState extends ConsumerState<DoneScreen>
                               child: SingleChildScrollView(
                                 physics: const BouncingScrollPhysics(),
                                 padding: EdgeInsets.symmetric(vertical: compact ? 4 : 10),
-                                child: Container(
-                                  width: double.infinity,
+                                child: AppCard(
+                                  variant: AppCardVariant.primary,
                                   padding: EdgeInsets.symmetric(
                                     horizontal: compact ? 16 : 24,
                                     vertical: compact ? 12 : (tight ? 18 : 24),
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.card,
-                                    borderRadius: BorderRadius.circular(28),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: AppColors.shadowSoft,
-                                        blurRadius: 24,
-                                        offset: Offset(0, 8),
-                                      ),
-                                    ],
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (!compact && _checklistName != null && _checklistName!.isNotEmpty) ...[
-                                        Container(
-                                          key: const ValueKey('done_checklist_pill'),
-                                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: AppColors.background,
-                                            borderRadius: BorderRadius.circular(14),
-                                          ),
-                                          child: Text(
-                                            _checklistName!,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColors.textSecondary,
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (!compact && _checklistName != null && _checklistName!.isNotEmpty) ...[
+                                          Container(
+                                            key: const ValueKey('done_checklist_pill'),
+                                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: AppColors.background,
+                                              borderRadius: BorderRadius.circular(14),
                                             ),
-                                          ),
-                                        ),
-                                        SizedBox(height: tight ? 10 : 14),
-                                      ],
-                                      BackpackWidget(
-                                        progress: 1.0,
-                                        isDone: true,
-                                        reducedMotion: reducedMotion,
-                                        width: backpackWidth,
-                                        height: backpackHeight,
-                                      ),
-                                      SizedBox(height: compact ? 10 : (tight ? 14 : 18)),
-
-                                      // Title: 全部带齐，出门吧！
-                                      Text(
-                                        '全部带齐，出门吧！',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: compact ? 20 : 23,
-                                          fontWeight: FontWeight.w600,
-                                          letterSpacing: 0.4,
-                                          height: 1.28,
-                                          color: AppColors.textPrimary,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 8),
-
-                                      // Subtitle: N / N 件已装包 + celebratory streak badge
-                                      Wrap(
-                                        alignment: WrapAlignment.center,
-                                        crossAxisAlignment: WrapCrossAlignment.center,
-                                        spacing: 8,
-                                        runSpacing: 6,
-                                        children: [
-                                          Text(
-                                            '$_packedCount / $_totalCount 件已装包',
-                                            style: const TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w500,
-                                              fontFeatures: [FontFeature.tabularFigures()],
-                                              color: AppColors.textSecondary,
-                                            ),
-                                          ),
-                                          if (_streakCount >= 2)
-                                            Container(
-                                              key: const ValueKey('done_streak_badge'),
-                                              padding: const EdgeInsets.symmetric(
-                                                horizontal: 10,
-                                                vertical: 3,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: AppColors.doneLight,
-                                                borderRadius: BorderRadius.circular(12),
-                                              ),
-                                              child: Text(
-                                                '连续 $_streakCount 次零遗漏 🔥',
-                                                style: const TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w600,
-                                                  fontFeatures: [FontFeature.tabularFigures()],
-                                                  color: AppColors.done,
-                                                ),
+                                            child: Text(
+                                              _checklistName!,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: textTheme.bodyMedium?.copyWith(
+                                                fontWeight: FontWeight.w600,
                                               ),
                                             ),
+                                          ),
+                                          SizedBox(height: tight ? 10 : 14),
                                         ],
-                                      ),
-                                      if (!compact && _packedItemNames.isNotEmpty) ...[
-                                        SizedBox(height: tight ? 10 : 14),
+                                        BackpackWidget(
+                                          progress: 1.0,
+                                          isDone: true,
+                                          reducedMotion: reducedMotion,
+                                          width: backpackWidth,
+                                          height: backpackHeight,
+                                        ),
+                                        SizedBox(height: compact ? 10 : (tight ? 14 : 18)),
+
+                                        // Title: 全部带齐，出门吧！
+                                        Text(
+                                          '全部带齐，出门吧！',
+                                          textAlign: TextAlign.center,
+                                          style: (compact
+                                                  ? textTheme.headlineMedium
+                                                  : textTheme.headlineLarge)
+                                              ?.copyWith(color: AppColors.textPrimary),
+                                        ),
+                                        const SizedBox(height: 8),
+
+                                        // Subtitle: N / N 件已装包 + warm amber streak badge
                                         Wrap(
-                                          key: const ValueKey('done_packed_items_wrap'),
                                           alignment: WrapAlignment.center,
-                                          spacing: 6,
+                                          crossAxisAlignment: WrapCrossAlignment.center,
+                                          spacing: 8,
                                           runSpacing: 6,
                                           children: [
-                                            ..._packedItemNames.take(6).map((name) {
-                                              return ConstrainedBox(
-                                                constraints: const BoxConstraints(maxWidth: 112),
-                                                child: Container(
-                                                  padding: const EdgeInsets.symmetric(
-                                                    horizontal: 9,
-                                                    vertical: 3.5,
-                                                  ),
-                                                  decoration: BoxDecoration(
-                                                    color: AppColors.doneLight,
-                                                    borderRadius: BorderRadius.circular(10),
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      const Icon(
-                                                        Icons.check_rounded,
-                                                        size: 12,
-                                                        color: AppColors.done,
-                                                      ),
-                                                      const SizedBox(width: 3),
-                                                      Flexible(
-                                                        child: Text(
-                                                          name,
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow.ellipsis,
-                                                          style: const TextStyle(
-                                                            fontSize: 11.5,
-                                                            fontWeight: FontWeight.w500,
-                                                            color: AppColors.done,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              );
-                                            }),
-                                            if (_packedItemNames.length > 6)
+                                            Text(
+                                              '$_packedCount / $_totalCount 件已装包',
+                                              style: textTheme.bodyLarge?.copyWith(
+                                                fontFeatures: const [FontFeature.tabularFigures()],
+                                                color: AppColors.textSecondary,
+                                              ),
+                                            ),
+                                            if (_streakCount >= 2)
                                               Container(
+                                                key: const ValueKey('done_streak_badge'),
                                                 padding: const EdgeInsets.symmetric(
-                                                  horizontal: 8,
-                                                  vertical: 3.5,
+                                                  horizontal: 10,
+                                                  vertical: 4,
                                                 ),
                                                 decoration: BoxDecoration(
-                                                  color: AppColors.primaryLight,
-                                                  borderRadius: BorderRadius.circular(10),
-                                                ),
-                                                child: Text(
-                                                  '+${_packedItemNames.length - 6}',
-                                                  style: const TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                    fontFeatures: [FontFeature.tabularFigures()],
-                                                    color: AppColors.textSecondary,
+                                                  color: AppColors.orangeLight,
+                                                  borderRadius: BorderRadius.circular(12),
+                                                  border: Border.all(
+                                                    color: AppColors.orange.withValues(alpha: 0.25),
+                                                    width: 0.6,
                                                   ),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    const Icon(
+                                                      Icons.local_fire_department_rounded,
+                                                      size: 14,
+                                                      color: AppColors.orange,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      '连续 $_streakCount 次零遗漏',
+                                                      style: textTheme.labelSmall?.copyWith(
+                                                        fontSize: 12,
+                                                        fontFeatures: const [
+                                                          FontFeature.tabularFigures(),
+                                                        ],
+                                                        color: AppColors.orange,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
                                           ],
                                         ),
+                                        if (!compact && _packedItemNames.isNotEmpty) ...[
+                                          SizedBox(height: tight ? 10 : 14),
+                                          Wrap(
+                                            key: const ValueKey('done_packed_items_wrap'),
+                                            alignment: WrapAlignment.center,
+                                            spacing: 6,
+                                            runSpacing: 6,
+                                            children: [
+                                              ..._packedItemNames.take(6).map((name) {
+                                                return ConstrainedBox(
+                                                  constraints: const BoxConstraints(maxWidth: 112),
+                                                  child: Container(
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 9,
+                                                      vertical: 4,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: AppColors.doneLight,
+                                                      borderRadius: BorderRadius.circular(10),
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        const Icon(
+                                                          Icons.check_rounded,
+                                                          size: 12,
+                                                          color: AppColors.done,
+                                                        ),
+                                                        const SizedBox(width: 3),
+                                                        Flexible(
+                                                          child: Text(
+                                                            name,
+                                                            maxLines: 1,
+                                                            overflow: TextOverflow.ellipsis,
+                                                            style: textTheme.labelSmall?.copyWith(
+                                                              fontWeight: FontWeight.w500,
+                                                              color: AppColors.done,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                );
+                                              }),
+                                              if (_packedItemNames.length > 6)
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 4,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: AppColors.primaryLight,
+                                                    borderRadius: BorderRadius.circular(10),
+                                                  ),
+                                                  child: Text(
+                                                    '+${_packedItemNames.length - 6}',
+                                                    style: textTheme.labelSmall?.copyWith(
+                                                      fontFeatures: const [
+                                                        FontFeature.tabularFigures(),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
                                       ],
-                                    ],
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
 
-                          // Departure Button: 出门 🚪 (Full capsule StadiumBorder, height: 54)
+                          // Departure Button: 出门 (vector icon instead of emoji)
                           SizedBox(
                             width: double.infinity,
                             height: compact ? 48 : 54,
@@ -411,13 +376,20 @@ class _DoneScreenState extends ConsumerState<DoneScreen>
                                 shape: const StadiumBorder(),
                               ),
                               onPressed: _isDeparting ? null : _handleDepart,
-                              child: const Text(
-                                '出门 🚪',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  letterSpacing: 0.4,
-                                ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    '出门',
+                                    style: textTheme.titleLarge?.copyWith(
+                                      color: AppColors.onDark,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  const Icon(Icons.meeting_room_rounded, size: 19),
+                                ],
                               ),
                             ),
                           ),
@@ -470,51 +442,71 @@ class _DoneScreenState extends ConsumerState<DoneScreen>
                   },
                 ),
 
-              // Door closing transition overlay
+              // Symmetric warm-stone double door closing transition with gentle fade
               if (_isDeparting && !reducedMotion)
                 AnimatedBuilder(
                   animation: _doorAnimation,
                   builder: (context, _) {
+                    final t = _doorAnimation.value;
+                    final halfWidth = MediaQuery.of(context).size.width / 2;
+                    // Smoothly dissolve to warm stone near the end so returning home never flashes black
+                    final doorColor = Color.lerp(
+                      AppColors.primaryAccent,
+                      AppColors.background,
+                      ((t - 0.72) / 0.28).clamp(0.0, 1.0),
+                    )!;
+                    final seamOpacity = (1.0 - ((t - 0.72) / 0.28).clamp(0.0, 1.0)) * 0.28;
+
                     return Positioned.fill(
                       child: Row(
                         children: [
-                          // Left door panel
                           Expanded(
                             child: Transform.translate(
-                              offset: Offset(
-                                -(1.0 - _doorAnimation.value) *
-                                    MediaQuery.of(context).size.width /
-                                    2,
-                                0,
-                              ),
+                              offset: Offset(-(1.0 - t) * halfWidth, 0),
                               child: Container(
-                                color: AppColors.textPrimary,
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.door_front_door_outlined,
-                                    color: AppColors.onDarkSubtle,
-                                    size: 48,
+                                decoration: BoxDecoration(
+                                  color: doorColor,
+                                  border: Border(
+                                    right: BorderSide(
+                                      color: AppColors.onDark.withValues(alpha: seamOpacity),
+                                      width: 0.75,
+                                    ),
+                                  ),
+                                ),
+                                alignment: Alignment.centerRight,
+                                padding: const EdgeInsets.only(right: 18),
+                                child: Container(
+                                  width: 4,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.onDark.withValues(alpha: seamOpacity * 1.4),
+                                    borderRadius: BorderRadius.circular(2),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                          // Right door panel
                           Expanded(
                             child: Transform.translate(
-                              offset: Offset(
-                                (1.0 - _doorAnimation.value) *
-                                    MediaQuery.of(context).size.width /
-                                    2,
-                                0,
-                              ),
+                              offset: Offset((1.0 - t) * halfWidth, 0),
                               child: Container(
-                                color: AppColors.textPrimary,
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.door_sliding_outlined,
-                                    color: AppColors.onDarkSubtle,
-                                    size: 48,
+                                decoration: BoxDecoration(
+                                  color: doorColor,
+                                  border: Border(
+                                    left: BorderSide(
+                                      color: AppColors.onDark.withValues(alpha: seamOpacity),
+                                      width: 0.75,
+                                    ),
+                                  ),
+                                ),
+                                alignment: Alignment.centerLeft,
+                                padding: const EdgeInsets.only(left: 18),
+                                child: Container(
+                                  width: 4,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.onDark.withValues(alpha: seamOpacity * 1.4),
+                                    borderRadius: BorderRadius.circular(2),
                                   ),
                                 ),
                               ),
